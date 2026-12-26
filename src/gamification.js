@@ -513,6 +513,18 @@ export function dateKey(input) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// ISO timestamp with the learner's local calendar date as its prefix. Mission
+// days and streak days use local dates, so award stamps must line up with them
+// even when the local date differs from the UTC date (for example after
+// midnight IST).
+function localISOString(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const offset = -d.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const abs = Math.abs(offset);
+  return `${dateKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}
+
 function addDays(key, delta) {
   const [y, m, d] = key.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + delta));
@@ -564,7 +576,9 @@ function metricFor(awardIds, metric) {
 function awardIdsSince(g, since, until) {
   const out = {};
   for (const [id, a] of Object.entries(g.awards)) {
-    const at = dateKey(a.at || '');
+    const raw = str(a && a.at);
+    if (!/^\d{4}-\d{2}-\d{2}/.test(raw)) continue;
+    const at = raw.slice(0, 10);
     if (at >= since && at <= until) out[id] = a;
   }
   return out;
@@ -621,8 +635,11 @@ function eventCounts(g) {
 export function syncGamification(rawState, { nowISO, mode = 'award' } = {}) {
   const state = plain(rawState);
   const g = normalizeGamification(state.gamification);
-  const today = dateKey(nowISO);
-  const stamp = nowISO && String(nowISO).includes('T') ? String(nowISO) : new Date().toISOString();
+  const provided = nowISO != null && String(nowISO).trim() !== '' ? String(nowISO).trim() : '';
+  const stamp = provided
+    ? (provided.includes('T') ? provided : `${provided.slice(0, 10)}T12:00:00.000Z`)
+    : localISOString();
+  const today = provided ? dateKey(provided) : dateKey(new Date(stamp));
   let changed = false;
   const newAwards = [];
 

@@ -316,7 +316,7 @@ export const PROFESSION_CASES = [
       ['Other income', 'Savings interest ₹4,000 · FD interest ₹25,000'],
       ['Return', 'ITR-1 · Schedule S, Schedule OS, Schedule TDS1'],
     ],
-    costs: 'Salary is shown after the standard deduction allowed in the chosen regime. Employee EPF is not a separate deduction here. The ₹75,000 FD interest and ₹4,000 savings interest are reported as other sources; savings interest exemption depends on the current law.',
+    costs: 'Salary is shown after the standard deduction allowed in the chosen regime. Employee EPF is not a separate deduction here. The ₹25,000 FD interest and ₹4,000 savings interest are reported as other sources; savings interest exemption depends on the current law.',
     filing: 'ITR-1 if eligible. Match gross salary and TDS with Form 16, Form 26AS and AIS before filing. Net bank credit is not gross salary.',
     records: 'Payslips, Form 16 Part A and B, Form 26AS, AIS, bank statement and FD interest certificate.',
     docTaxpayer: 'meera',

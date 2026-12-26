@@ -1202,7 +1202,10 @@ export function sampleDocumentsPage() {
       $$('[data-doc-jump]', root).forEach((btn) => btn.addEventListener('click', () => {
         taxpayer = btn.dataset.docJump || 'all';
         if (input) input.value = '';
+        if (profInput) profInput.value = '';
+        profCat = 'All';
         paintDocs();
+        paintProf();
         $('#vault-people', root)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }));
     },

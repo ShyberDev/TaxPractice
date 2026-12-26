@@ -641,11 +641,40 @@ export const LEGAL_TERMS = [
   { term: 'Form GST REG-21', meaning: 'Application form for revocation of cancellation of GST registration.' },
 ];
 
+export function caseSearchText(c) {
+  const status = c.status || 'Solved';
+  return [
+    c.cat, status, c.title, c.problem, c.legal, c.solved, c.reason || '', c.lesson,
+    ...(c.terms || []), 'What went wrong', 'Legal issue and terms',
+    status === 'Unsolved' ? 'What was done so far' : 'How it was solved',
+    'Why it is still open', 'Lesson',
+  ].join(' ').toLowerCase();
+}
+
+export function termSearchText(t) {
+  return `${t.term || ''} ${t.meaning || ''}`.toLowerCase();
+}
+
+export function filterCases(query = '', category = 'All', status = 'All') {
+  const q = String(query || '').trim().toLowerCase();
+  return REAL_CASES.filter((c) => {
+    const st = c.status || 'Solved';
+    if (category !== 'All' && c.cat !== category) return false;
+    if (status !== 'All' && st !== status) return false;
+    return !q || caseSearchText(c).includes(q);
+  });
+}
+
+export function filterTerms(query = '') {
+  const q = String(query || '').trim().toLowerCase();
+  return LEGAL_TERMS.filter((t) => !q || termSearchText(t).includes(q));
+}
+
 function caseCardHtml(c) {
   const chips = c.terms.map((t) => `<span class="rtk-chip">${esc(t)}</span>`).join('');
   const status = c.status || 'Solved';
   const open = status === 'Unsolved';
-  return `<article class="rtk-card${open ? ' rtk-open' : ''}" data-rtk-case="${esc(c.id)}" data-rtk-cat="${esc(c.cat)}" data-rtk-status="${esc(status)}">
+  return `<article class="rtk-card${open ? ' rtk-open' : ''}" data-rtk-case="${esc(c.id)}" data-rtk-cat="${esc(c.cat)}" data-rtk-status="${esc(status)}" data-rtk-search="${esc(caseSearchText(c))}">
     <div class="rtk-top"><span class="badge">${esc(c.cat)}</span><span class="badge ${open ? 'warn' : 'ok'}">${esc(status)}</span></div>
     <h3>${esc(c.title)}</h3>
     <div class="rtk-block"><h4>What went wrong</h4><p>${esc(c.problem)}</p></div>
@@ -658,7 +687,7 @@ function caseCardHtml(c) {
 }
 
 function termCardHtml(t) {
-  return `<article class="rtk-term" data-rtk-term>
+  return `<article class="rtk-term" data-rtk-term data-rtk-search="${esc(termSearchText(t))}">
     <h3>${esc(t.term)}</h3>
     <p>${esc(t.meaning)}</p>
   </article>`;
@@ -733,12 +762,14 @@ export function rightToKnowPage() {
         let terms = 0;
         caseCards.forEach((card) => {
           const st = card.dataset.rtkStatus || 'Solved';
-          const show = (cat === 'All' || card.dataset.rtkCat === cat) && (status === 'All' || st === status) && (!q || card.textContent.toLowerCase().includes(q));
+          const hay = card.dataset.rtkSearch || card.textContent.toLowerCase();
+          const show = (cat === 'All' || card.dataset.rtkCat === cat) && (status === 'All' || st === status) && (!q || hay.includes(q));
           card.hidden = !show;
           if (show) cases += 1;
         });
         termCards.forEach((card) => {
-          const show = !q || card.textContent.toLowerCase().includes(q);
+          const hay = card.dataset.rtkSearch || card.textContent.toLowerCase();
+          const show = !q || hay.includes(q);
           card.hidden = !show;
           if (show) terms += 1;
         });

@@ -1155,17 +1155,43 @@ export function objectsPage() {
 // ---------------------------------------------------------------------------
 // Help & Support
 // ---------------------------------------------------------------------------
-const supportSlug = (s) => String(s || 'issue').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'issue';
+export const SUPPORT_KINDS = ['Issue or mistake', 'Real-world case to add', 'Suggestion or improvement'];
+export const SUPPORT_CATEGORIES = ['Login and account', 'Invoices and sales', 'Purchases and stock', 'Receipts, payments and accounts', 'GST and returns', 'Income Tax', 'TDS', 'MSME', 'Private limited company', 'Right to Know case', 'Sample documents', 'Payroll and HR', 'Training', 'Website feature or design', 'Something is not working', 'Suggestion', 'Other'];
+export const SUPPORT_DEPARTMENTS = ['Technical Support', 'Billing and Plans', 'Accounts and GST', 'Training', 'Learning content', 'Sales and Licences', 'General'];
+export const SUPPORT_PRIORITIES = ['Low', 'Normal', 'High', 'Urgent'];
+export const SUPPORT_STATUSES = ['Open', 'Solved', 'Unsolved'];
+const SUPPORT_KIND_DEFAULTS = {
+  'Issue or mistake': { category: 'Something is not working', department: 'Technical Support' },
+  'Real-world case to add': { category: 'Right to Know case', department: 'Learning content' },
+  'Suggestion or improvement': { category: 'Suggestion', department: 'General' },
+};
+const FALLBACK_SUPPORT_DEFAULTS = { category: 'Other', department: 'General' };
+
+// Sensible category and department presets for the ticket type chosen. They
+// are only presets: the student can still pick any category or department.
+export function supportDefaultsFor(kind) {
+  const preset = SUPPORT_KIND_DEFAULTS[kind] || FALLBACK_SUPPORT_DEFAULTS;
+  return { ...preset };
+}
+
+export const supportSlug = (s) => String(s || 'issue').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'issue';
 const supportStatusBadge = (s) => `<span class="badge ${/solved|resolved|closed/i.test(s) ? 'ok' : /open|pending|unsolved/i.test(s) ? 'warn' : ''}">${esc(s || '—')}</span>`;
-const ticketFileName = (t) => `issue-${t.no}-${supportSlug(t.subject)}.txt`;
-const ticketCsvRow = (t) => [
+export const ticketFileName = (t) => `issue-${t.no}-${supportSlug(t.subject)}.txt`;
+export const ticketCsvRow = (t) => [
   t.no, t.date, t.student || '', t.kind || 'Issue or mistake', t.category, t.priority, t.status,
   t.department, t.subject, t.body, t.solution || '', t.tags || '', `help-and-support/${ticketFileName(t)}`,
 ];
-const SUPPORT_CSV_HEAD = ['ticket_no', 'date', 'student', 'kind', 'category', 'priority', 'status', 'department', 'subject', 'situation', 'solution_or_expected', 'tags', 'suggested_file'];
-const csvCell = (v) => `"${String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
-const ticketsCsv = (list) => [SUPPORT_CSV_HEAD, ...list.map(ticketCsvRow)].map((r) => r.map(csvCell).join(',')).join('\n');
-function ticketText(t) {
+export const SUPPORT_CSV_HEAD = ['ticket_no', 'date', 'student', 'kind', 'category', 'priority', 'status', 'department', 'subject', 'situation', 'solution_or_expected', 'tags', 'suggested_file'];
+export const csvCell = (v) => `"${String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
+export const ticketsCsv = (list) => [SUPPORT_CSV_HEAD, ...list.map(ticketCsvRow)].map((r) => r.map(csvCell).join(',')).join('\n');
+export function nextTicketNo(tickets) {
+  const max = (Array.isArray(tickets) ? tickets : []).reduce((highest, ticket) => {
+    const match = /^TK-(\d+)$/i.exec(String(ticket && ticket.no || ''));
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+  return `TK-${String(max + 1).padStart(4, '0')}`;
+}
+export function ticketText(t) {
   return [
     'TaxPractice — Help & Support contribution',
     `Suggested upload path: help-and-support/${ticketFileName(t)}`,
@@ -1216,6 +1242,8 @@ export function supportPage() {
     `<button class="btn xs ghost" data-view-ticket="${esc(t.id)}">View</button> <button class="btn xs ghost" data-dl-ticket="${esc(t.id)}">TXT</button>`,
   ]);
   const next = progress.nextStep;
+  const optionList = (values, selected) => values.map((x) => `<option ${x === selected ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const defaults = supportDefaultsFor(SUPPORT_KINDS[0]);
   return {
     html: `<div class="page-head"><div><h1>Help &amp; Support</h1><p>Raise a ticket, add a real-world case or mistake for the learning library, and download the file to upload to the GitHub help-and-support folder.</p></div>
       <div class="toolbar"><button class="btn" data-new-ticket>New Ticket</button><button class="btn ghost" data-dl-all-csv>Download all tickets (CSV)</button><button class="btn ghost" data-dl-progress>Download progress backup</button></div></div>
@@ -1258,11 +1286,11 @@ export function supportPage() {
         title: 'New Ticket or Contribution',
         body: `<form id="tk-form"><div class="form-grid">
           <div class="field full"><label class="req">Subject</label><input name="subject" placeholder="A few words: what is it about?" required></div>
-          <div class="field"><label>What is it?</label><select name="kind">${['Issue or mistake', 'Real-world case to add', 'Suggestion or improvement'].map((x) => `<option>${x}</option>`).join('')}</select></div>
-          <div class="field"><label class="req">Category</label><select name="category">${['Login and account', 'Invoices and sales', 'Purchases and stock', 'Receipts, payments and accounts', 'GST and returns', 'Income Tax', 'TDS', 'MSME', 'Private limited company', 'Right to Know case', 'Sample documents', 'Payroll and HR', 'Training', 'Website feature or design', 'Something is not working', 'Suggestion', 'Other'].map((x) => `<option>${x}</option>`).join('')}</select></div>
-          <div class="field"><label>Status</label><select name="status"><option>Open</option><option>Solved</option><option>Unsolved</option></select></div>
-          <div class="field"><label>Priority</label><select name="priority"><option>Low</option><option selected>Normal</option><option>High</option><option>Urgent</option></select></div>
-          <div class="field"><label class="req">Department</label><select name="department">${['Technical Support', 'Billing and Plans', 'Accounts and GST', 'Training', 'Learning content', 'Sales and Licences', 'General'].map((x) => `<option>${x}</option>`).join('')}</select></div>
+          <div class="field"><label>What is it?</label><select name="kind">${optionList(SUPPORT_KINDS, SUPPORT_KINDS[0])}</select></div>
+          <div class="field"><label class="req">Category</label><select name="category">${optionList(SUPPORT_CATEGORIES, defaults.category)}</select></div>
+          <div class="field"><label>Status</label><select name="status">${optionList(SUPPORT_STATUSES, 'Open')}</select></div>
+          <div class="field"><label>Priority</label><select name="priority">${optionList(SUPPORT_PRIORITIES, 'Normal')}</select></div>
+          <div class="field"><label class="req">Department</label><select name="department">${optionList(SUPPORT_DEPARTMENTS, defaults.department)}</select></div>
           <div class="field"><label>Tags / legal terms</label><input name="tags" placeholder="e.g. GSTR-2B, ITC reversal, section 16"></div>
           <div class="field full"><label class="req">What happened / situation</label><textarea name="body" placeholder="What did you do, what went wrong, and what papers or notices are involved?" required></textarea></div>
           <div class="field full"><label>How it was solved / what you expect</label><textarea name="solution" placeholder="Steps taken, result, or the improvement you suggest."></textarea></div>
@@ -1270,9 +1298,14 @@ export function supportPage() {
         </div><div class="form-actions"><button type="button" class="btn ghost" data-close-modal>Cancel</button><button class="btn">Save and download TXT</button></div></form>`,
         onMount(m) {
           const f = $('#tk-form', m);
+          f.kind.addEventListener('change', () => {
+            const preset = supportDefaultsFor(f.kind.value);
+            f.category.value = preset.category;
+            f.department.value = preset.department;
+          });
           f.addEventListener('submit', (e) => {
             e.preventDefault(); const d = formObject(f);
-            const no = `TK-${String(state.tickets.length + 1).padStart(4, '0')}`;
+            const no = nextTicketNo(state.tickets);
             const t = { id: uid('tk'), no, subject: d.subject.trim(), kind: d.kind || 'Issue or mistake', category: d.category, priority: d.priority, department: d.department, notify: d.notify || '', body: d.body.trim(), solution: (d.solution || '').trim(), tags: (d.tags || '').trim(), status: d.status || 'Open', date: today(), student: currentStudent().name, fileName: '' };
             t.fileName = ticketFileName(t);
             state.tickets.push(t);

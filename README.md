@@ -14,7 +14,12 @@ An offline-friendly browser practice platform for students of Indian tax, GST, p
 - **PF / ESI:** establishment setup, employees, salary calculation and ECR practice.
 - **Learning Hub:** six modules, staged lessons, quizzes, guides, glossary and FAQ.
 - **Practice Labs:** 18 hands-on labs — case workbooks, calculators, simulators, vouchers, final accounts and glossary.
+- **Sample Documents:** 19 marked practice papers across seven taxpayers, plus 25 profession samples and 11 practice lab names, with search, taxpayer and profession filters.
+- **Right to Know:** 43 real-world tax and compliance scenarios (35 solved and 8 unsolved) and 157 plain-language legal terms across GST, Income Tax, TDS, MSME and company compliance.
+- **Help & Support:** save support tickets locally, download a ticket as TXT, export all tickets as CSV, and contribute reviewed cases or corrections through the `help-and-support/` folder.
 - **Practice vault:** four starter scenarios with their own workspace themes, JSON backup and restore, and multiple local student accounts.
+- **All states and UTs:** all 28 states and 8 union territories are available for the business profile, place of supply, GST and invoice defaults.
+- **Invoices:** buyer search from saved contacts, optional separate shipping details, and editable terms that default to the selected state's jurisdiction.
 - **Progress:** XP, levels, streaks, badges, daily and weekly missions, and module mastery.
 
 ## Demo login

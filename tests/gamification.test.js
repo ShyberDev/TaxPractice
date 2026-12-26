@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emptyGamification, normalizeGamification, syncGamification, levelInfo, streakInfo,
-  summaryForState, deriveEvents, MODULES, moduleProgress, XP_RULES,
+  summaryForState, deriveEvents, MODULES, moduleProgress, missionStatus, XP_RULES, dateKey,
 } from '../src/gamification.js';
 import { QUIZ_QUESTIONS } from '../src/training/quiz-data.js';
 import { SCENARIOS, scenarioThemeOf } from '../src/scenarios.js';
@@ -114,4 +114,47 @@ test('each starter scenario maps to its own workspace theme', () => {
   assert.equal(scenarioThemeOf({ choice: 'scenario', scenarioId: 'income-tax-starter' }).id, 'azure');
   assert.equal(scenarioThemeOf({ choice: 'skip' }).id, 'aurora');
   assert.equal(scenarioThemeOf(null).id, 'aurora');
+});
+
+test('undated award entries keep their XP but do not satisfy today missions', () => {
+  const legacy = normalizeGamification({
+    awards: { 'legacy:old': { xp: 30, at: '', module: 'learning' } },
+    badges: { 'first-step': '2026-12-20' },
+  });
+  assert.equal(legacy.xp, 30);
+  const missions = missionStatus(baseState(), legacy, NOW);
+  const warmup = missions.daily.find((m) => m.id === 'daily-xp');
+  assert.equal(warmup.value, 0);
+  assert.equal(warmup.complete, false);
+  const synced = syncGamification(baseState({ gamification: legacy }), { nowISO: NOW });
+  assert.equal(synced.changed, false);
+  assert.equal(synced.gamification.xp, 30);
+  assert.equal(synced.gamification.awards['mission:daily:2026-12-25:daily-xp'], undefined);
+
+  const dated = normalizeGamification({
+    awards: { 'legacy:today': { xp: 30, at: NOW, module: 'learning' } },
+  });
+  const todayMissions = missionStatus(baseState(), dated, NOW);
+  assert.equal(todayMissions.daily.find((m) => m.id === 'daily-xp').value, 30);
+  assert.equal(todayMissions.daily.find((m) => m.id === 'daily-xp').complete, true);
+  const weekly = missionStatus(baseState(), normalizeGamification({
+    awards: { 'legacy:week': { xp: 150, at: '2026-12-22T09:00:00.000Z', module: 'learning' } },
+  }), NOW);
+  assert.equal(weekly.weekly.find((m) => m.id === 'weekly-xp').value, 150);
+  assert.equal(weekly.daily.find((m) => m.id === 'daily-xp').value, 0);
+});
+
+test('live awards use local calendar dates so missions work near midnight', () => {
+  const today = dateKey(new Date());
+  const s = baseState({ learn: { learned: { 'itr-1': today, 'gst-registration': today } } });
+  const synced = syncGamification(s);
+  assert.equal(synced.gamification.awards['guide:itr-1'].at.slice(0, 10), today);
+  assert.equal(synced.gamification.awards['guide:gst-registration'].at.slice(0, 10), today);
+  assert.ok(synced.gamification.awards[`mission:daily:${today}:daily-xp`], 'warm-up mission is claimed on the local day');
+  assert.equal(synced.gamification.xp, 30 + 15);
+  assert.ok(synced.gamification.activeDays.includes(today));
+
+  const dated = syncGamification(s, { nowISO: '2026-12-25' });
+  assert.equal(dated.gamification.awards['guide:itr-1'].at, '2026-12-25T12:00:00.000Z');
+  assert.ok(dated.gamification.awards['mission:daily:2026-12-25:daily-xp']);
 });

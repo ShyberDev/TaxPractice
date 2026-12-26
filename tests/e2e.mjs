@@ -3,6 +3,7 @@
 // Run: node tests/e2e.mjs
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -99,7 +100,7 @@ const smoke = [
   '#training?tab=fastds', '#training?tab=pfesi', '#path', '#training?tab=learn',
   '#training?tab=learn&view=glossary', '#training?tab=learn&topic=itr-1', '#training?tab=quiz',
   '#training?tab=quiz&paper=salaried-20', '#training?tab=quiz&view=faq', '#training?tab=labs',
-  '#practice-data', '#support', '#welcome',
+  '#practice-data', '#sample-documents', '#right-to-know', '#support', '#welcome',
 ];
 for (const hash of smoke) {
   const before = errors.length;
@@ -107,7 +108,7 @@ for (const hash of smoke) {
   const t = await txt();
   check(t.length > 40, `${hash}: page rendered`);
   check(errors.length === before, `${hash}: no console/page errors (${errors.slice(before).join(' | ')})`);
-  if (/^#(learning|training|it-portal|itr-utility|gst-portal)/.test(hash)) await assertBanner(hash);
+  if (/^#(learning|training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know)/.test(hash)) await assertBanner(hash);
   if (hash === '#learning') {
     check(/Learning command center|mastery path/i.test(t), '#learning: learning overview visible');
     check(/Daily missions/.test(t) && /Weekly missions/.test(t), '#learning: mission board visible');
@@ -118,10 +119,10 @@ for (const hash of smoke) {
 
 // 3. Mobile 390 px layout checks.
 await page.setViewportSize({ width: 390, height: 844 });
-for (const hash of ['#dashboard', '#learning', '#path', '#training?tab=labs', '#training?tab=learn', '#training?tab=quiz&paper=salaried-20', '#it-portal', '#itr-utility', '#gst-portal', '#training?tab=labs&lab=itr1-cases', '#training?tab=labs&lab=tds-calculator']) {
+for (const hash of ['#dashboard', '#learning', '#path', '#training?tab=labs', '#training?tab=learn', '#training?tab=quiz&paper=salaried-20', '#it-portal', '#itr-utility', '#gst-portal', '#training?tab=labs&lab=itr1-cases', '#training?tab=labs&lab=tds-calculator', '#sample-documents', '#right-to-know', '#support']) {
   await go(hash);
   await noOverflow(`mobile ${hash}`);
-  if (/^#(training|it-portal|itr-utility|gst-portal)/.test(hash)) await assertBanner(`mobile ${hash}`);
+  if (/^#(training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know)/.test(hash)) await assertBanner(`mobile ${hash}`);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 await sleep(150);
@@ -459,6 +460,251 @@ check(/Enter values and press Calculate/.test(await page.locator('#calc-result')
 // 13. Backup/restore round-trip is covered by unit tests; check backup button exists with login state.
 await go('#practice-data');
 check(await page.locator('[data-vault-download-backup]').count() === 1, 'backup download action is present');
+
+// ---------------------------------------------------------------------------
+// 14. State / UT switch, invoice terms, buyer search, shipping and terms.
+// ---------------------------------------------------------------------------
+const STATE_KEY = 'taxpractice.state.v1';
+const readState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), STATE_KEY);
+
+await go('#dashboard');
+check((await readState()).company.state === 'Telangana', 'fresh state starts in Telangana');
+await page.selectOption('#dashState', 'Karnataka');
+await sleep(350);
+const switched = await readState();
+check(switched.company.state === 'Karnataka' && switched.company.stateCode === '29', 'dashboard state switch saves Karnataka code 29');
+check((await page.locator('#dashState').inputValue()) === 'Karnataka', 'dashboard state select keeps Karnataka after rerender');
+check(/Karnataka/.test(await txt()) && /code 29/.test(await txt()), 'dashboard summary shows Karnataka and its code');
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.content', { timeout: 8000 });
+await sleep(250);
+check((await readState()).company.state === 'Karnataka', 'state / UT switch persists after reload');
+await go('#invoice');
+check(/Karnataka jurisdiction/.test(await page.locator('#inv-form textarea[name="terms"]').inputValue()), 'new invoice default terms follow the selected state');
+await go('#practice-data');
+check((await page.locator('#pfState').inputValue()) === 'Karnataka', 'Practice Data profile shows Karnataka');
+await page.selectOption('#pfState', 'Telangana');
+await page.locator('#profile-form button[type="submit"]').click();
+await sleep(300);
+const profileSaved = await readState();
+check(profileSaved.company.state === 'Telangana' && profileSaved.company.stateCode === '36', 'profile form state change saves Telangana code 36');
+
+// 15. Sample Documents: search, taxpayer filter, profession category, empty states, doc jump.
+await go('#sample-documents');
+check((await page.locator('#doc-list [data-doc-id]').count()) === 19, 'sample documents: 19 papers render');
+check((await page.locator('#prof-list [data-prof-id]').count()) === 25, 'sample documents: 25 profession samples render');
+await page.fill('#doc-search', 'restaurant');
+await sleep(250);
+check((await page.locator('#doc-list .doc-card:visible').count()) === 1, 'sample document search finds the restaurant record');
+check(/1 of 19 sample documents shown/.test(await page.locator('#doc-count').innerText()), 'sample document count updates on search');
+await page.fill('#doc-search', 'zzzz-no-document');
+await sleep(200);
+check((await page.locator('#doc-list .doc-card:visible').count()) === 0 && await page.locator('#doc-empty').isVisible(), 'sample document empty state appears');
+await page.fill('#doc-search', '');
+await page.locator('#vault-people [data-taxpayer="meera"]').click();
+await sleep(200);
+check((await page.locator('#doc-list .doc-card:visible').count()) === 5, 'taxpayer filter shows five Meera papers');
+await page.locator('#vault-people [data-taxpayer="all"]').click();
+await page.locator('#prof-cats [data-prof-cat="Salary"]').click();
+await sleep(200);
+check((await page.locator('#prof-list .prof-card:visible').count()) === 4, 'profession category filter shows four salary samples');
+await page.locator('#prof-cats [data-prof-cat="All"]').click();
+await page.fill('#prof-search', 'doctor');
+await sleep(200);
+check((await page.locator('#prof-list .prof-card:visible').count()) === 1, 'profession search finds the doctor sample');
+await page.locator('[data-doc-jump="sunitha-reddy"]').first().click();
+await sleep(300);
+check((await page.locator('#prof-search').inputValue()) === '', 'doc jump clears the profession search');
+check((await page.locator('#doc-list .doc-card:visible').count()) === 3, 'doc jump filters to three Sunitha papers');
+check((await page.locator('#vault-people [data-taxpayer="sunitha-reddy"].active').count()) === 1, 'doc jump marks the taxpayer card active');
+
+// 16. Right to Know: counts, search, category and status filters, empty states.
+await go('#right-to-know');
+check((await page.locator('[data-rtk-case]').count()) === 43, 'Right to Know renders 43 cases');
+check((await page.locator('[data-rtk-term]').count()) === 157, 'Right to Know renders 157 legal terms');
+await page.fill('#rtk-search', 'GSTR-2B');
+await sleep(250);
+const rtkCasesFound = await page.locator('#rtk-cases [data-rtk-case]:visible').count();
+const rtkTermsFound = await page.locator('#rtk-terms [data-rtk-term]:visible').count();
+check(rtkCasesFound >= 1 && rtkCasesFound < 43, 'Right to Know search filters cases');
+check(rtkTermsFound >= 1 && rtkTermsFound < 157, 'Right to Know search filters legal terms');
+check(/of 43 cases · \d+ of 157 legal terms shown/.test(await page.locator('#rtk-count').innerText()), 'Right to Know count updates on search');
+await page.fill('#rtk-search', '');
+await page.locator('#rtk-cats [data-rtk-cat="GST"]').click();
+await sleep(200);
+check((await page.locator('#rtk-cases [data-rtk-case]:visible').count()) === 12, 'Right to Know GST category shows 12 cases');
+await page.locator('#rtk-status [data-rtk-status="Unsolved"]').click();
+await sleep(200);
+const gstUnsolved = await page.locator('#rtk-cases [data-rtk-case]:visible').count();
+check(gstUnsolved >= 1 && gstUnsolved < 12, 'Right to Know combines category and status filters');
+await page.locator('#rtk-cats [data-rtk-cat="All"]').click();
+await page.locator('#rtk-status [data-rtk-status="All"]').click();
+await page.fill('#rtk-search', 'zzzz-nothing-matches');
+await sleep(200);
+check(await page.locator('#rtk-empty').isVisible() && await page.locator('#rtk-term-empty').isVisible(), 'Right to Know empty states appear');
+await page.fill('#rtk-search', '');
+
+// 17. Starter scenario, workspace theme, baseline XP, invoice shipping/terms/buyer search.
+await go('#welcome');
+check(await page.locator('[data-load-scenario="gst-goods-trader"]').count() === 1, 'welcome page offers starter scenarios');
+await click('[data-load-scenario="gst-goods-trader"]');
+await page.waitForFunction(() => location.hash === '#path', null, { timeout: 8000 });
+await sleep(400);
+const scenarioState = await readState();
+check(scenarioState.setup.choice === 'scenario' && scenarioState.setup.scenarioId === 'gst-goods-trader', 'starter scenario choice is saved');
+check((await page.locator('.shell').getAttribute('data-scenario-theme')) === 'emerald', 'scenario theme is applied to the workspace shell');
+check(scenarioState.gamification.xp === 0, 'starter scenario baseline grants no XP');
+const seededAwards = Object.values(scenarioState.gamification.awards || {});
+check(seededAwards.length >= 3 && seededAwards.every((a) => a.seeded && a.xp === 0), 'starter records are baselined as seeded zero-XP awards');
+await go('#learning');
+check(/Emerald Bazaar workspace/i.test(await txt()), 'learning command center shows the scenario theme name');
+check((await page.locator('[data-theme-swatch="emerald"].active').count()) === 1, 'active theme swatch matches the scenario theme');
+
+await go('#invoice');
+check(/Telangana jurisdiction/.test(await page.locator('#inv-form textarea[name="terms"]').inputValue()), 'scenario invoice terms default to the scenario state');
+await page.fill('#buyerSearch', 'Bharat');
+await sleep(200);
+const visibleBuyers = await page.locator('#inv-form select[name="buyerPick"] option').evaluateAll((opts) => opts.filter((o) => o.value && !o.hidden && !o.disabled).map((o) => o.value));
+check(visibleBuyers.length === 1 && visibleBuyers[0] === 'Bharat Hardware', 'buyer search filters the saved customer list');
+await page.selectOption('#inv-form select[name="buyerPick"]', 'Bharat Hardware');
+await sleep(250);
+check(/Bharat Hardware/.test(await page.locator('#inv-form textarea[name="buyerName"]').inputValue()), 'choosing a buyer fills bill-to details');
+check((await page.locator('#inv-form select[name="buyerState"]').inputValue()) === 'Karnataka', 'choosing a buyer fills place of supply');
+check((await page.locator('#inv-form input[name="shipSame"]').isChecked()), 'ship-to-same checkbox starts checked');
+check(await page.locator('#inv-form textarea[name="shipName"]').isDisabled(), 'shipping fields are disabled when ship-to-same is checked');
+const copiedShipName = await page.locator('#inv-form textarea[name="shipName"]').inputValue();
+check(/Bharat Hardware/.test(copiedShipName), 'ship-to copies the buyer name while ship-to-same is checked');
+await page.uncheck('#inv-form input[name="shipSame"]');
+await sleep(150);
+check(!(await page.locator('#inv-form textarea[name="shipName"]').isDisabled()), 'shipping fields unlock when ship-to-same is unchecked');
+await page.fill('#inv-form textarea[name="shipName"]', 'Bharat Hardware Warehouse\n45, Commercial Street, Bengaluru');
+await page.fill('#inv-form input[name="shipGstin"]', '29AAAPA1003B1Z8');
+await page.selectOption('#inv-form select[name="shipState"]', 'Karnataka');
+await page.selectOption('#inv-form [data-lines] tr:first-child [data-line-item]', 'gst_item_1');
+await sleep(200);
+const termsBefore = await page.locator('#inv-form textarea[name="terms"]').inputValue();
+await page.fill('#inv-form textarea[name="terms"]', `${termsBefore}\n5. E2E custom shipping term.`);
+await page.fill('#inv-form textarea[name="notes"]', 'E2E shipping test invoice');
+await page.fill('#inv-form [data-lines] tr:first-child [data-line="qty"]', '1');
+await sleep(150);
+check(await page.locator('#inv-form [data-total-igst]').isVisible(), 'inter-state buyer shows IGST instead of CGST / SGST');
+check(/45/.test(await page.locator('#inv-form [data-total-igst]').innerText()), 'inter-state IGST amount updates on the invoice form');
+await page.locator('#inv-form button[type="submit"]').click();
+await page.waitForFunction(() => location.hash === '#sales', null, { timeout: 8000 });
+await sleep(350);
+const invoiceState = await readState();
+const newInvoice = invoiceState.invoices.find((i) => i.notes === 'E2E shipping test invoice');
+check(Boolean(newInvoice), 'saved invoice is stored');
+check(newInvoice && newInvoice.buyerName.includes('Bharat Hardware') && newInvoice.buyerState === 'Karnataka', 'saved invoice keeps buyer details');
+check(newInvoice && newInvoice.shipName.includes('Bharat Hardware Warehouse') && newInvoice.shipGstin === '29AAAPA1003B1Z8' && newInvoice.shipState === 'Karnataka', 'saved invoice keeps separate shipping details');
+check(newInvoice && newInvoice.sameState === false && newInvoice.igst === 45 && newInvoice.total === 945, 'saved inter-state invoice totals use IGST');
+check(newInvoice && /Telangana jurisdiction/.test(newInvoice.terms) && /E2E custom shipping term/.test(newInvoice.terms), 'saved invoice keeps default and edited terms');
+check(invoiceState.gamification.xp === 5 && invoiceState.gamification.awards[`invoice:${newInvoice.id}`]?.xp === 5, 'saving an invoice awards 5 XP once');
+check(/INV-0003/.test(await txt()), 'new invoice appears on the sales page');
+
+// 18. Gamification: guide ticks, quiz answer, daily mission and idempotent reload.
+await go('#training?tab=learn&topic=itr-1');
+await click('[data-mark-learned]');
+await sleep(300);
+check((await readState()).gamification.awards['guide:itr-1']?.xp === 15, 'marking a guide studied awards 15 XP');
+await go('#training?tab=learn&topic=gst-registration');
+await click('[data-mark-learned]');
+await sleep(350);
+const afterGuides = await readState();
+check(afterGuides.gamification.xp === 50, `two guides plus the invoice complete the warm-up mission (got ${afterGuides.gamification.xp} XP)`);
+const missionAwardKey = Object.keys(afterGuides.gamification.awards).find((k) => k.startsWith('mission:daily:') && k.endsWith(':daily-xp'));
+check(Boolean(missionAwardKey) && afterGuides.gamification.awards[missionAwardKey].xp === 15, 'daily warm-up mission is claimed once');
+check(Boolean(afterGuides.gamification.badges['first-step'] && afterGuides.gamification.badges['guide-reader']), 'guide and base XP badges are recorded');
+await go('#training?tab=quiz&cat=Accounting');
+await page.locator('[data-qcard="acc-equation"] [data-opt="1"]').click();
+await sleep(250);
+check(/Correct\./.test(await page.locator('[data-qcard="acc-equation"]').innerText()), 'correct quiz answer gives feedback');
+await go('#learning');
+const afterQuiz = await readState();
+check(afterQuiz.gamification.xp === 60, `correct quiz answer adds 10 XP (got ${afterQuiz.gamification.xp})`);
+check(afterQuiz.gamification.awards['quiz:acc-equation:correct']?.xp === 10, 'quiz award is recorded in the ledger');
+check(/60/.test(await page.locator('[data-stat="xp"]').innerText()), 'learning command center shows the updated XP total');
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.content', { timeout: 8000 });
+await sleep(300);
+const afterReload = await readState();
+check(afterReload.gamification.xp === 60, 'XP total is unchanged after reload (no double awards)');
+check(Object.values(afterReload.gamification.awards).filter((a) => a.label === 'Quiz answer correct').length === 1, 'quiz award is not duplicated on reload');
+
+// 19. Help & Support: kind presets, TXT download, view/close, CSV escaping, backup and persistence.
+await go('#support');
+await click('[data-new-ticket]');
+await page.waitForSelector('#tk-form');
+check((await page.locator('#tk-form select[name="kind"]').inputValue()) === 'Issue or mistake', 'ticket kind starts as Issue or mistake');
+check((await page.locator('#tk-form select[name="category"]').inputValue()) === 'Something is not working', 'issue presets category Something is not working');
+check((await page.locator('#tk-form select[name="department"]').inputValue()) === 'Technical Support', 'issue presets department Technical Support');
+await page.selectOption('#tk-form select[name="kind"]', 'Real-world case to add');
+await sleep(100);
+check((await page.locator('#tk-form select[name="category"]').inputValue()) === 'Right to Know case', 'real-world case presets category Right to Know case');
+check((await page.locator('#tk-form select[name="department"]').inputValue()) === 'Learning content', 'real-world case presets department Learning content');
+await page.selectOption('#tk-form select[name="kind"]', 'Suggestion or improvement');
+await sleep(100);
+check((await page.locator('#tk-form select[name="category"]').inputValue()) === 'Suggestion', 'suggestion presets category Suggestion');
+check((await page.locator('#tk-form select[name="department"]').inputValue()) === 'General', 'suggestion presets department General');
+await page.selectOption('#tk-form select[name="kind"]', 'Real-world case to add');
+await sleep(100);
+await page.selectOption('#tk-form select[name="category"]', 'GST and returns');
+await page.fill('#tk-form input[name="subject"]', 'GST wrong GSTIN "case", test');
+await page.fill('#tk-form textarea[name="body"]', 'Line one\nLine "two" with comma, and GSTIN.');
+await page.fill('#tk-form input[name="tags"]', 'GSTIN, section 16');
+await page.fill('#tk-form textarea[name="solution"]', 'Corrected in GSTR-1.');
+const [ticketDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('#tk-form button:not([type="button"])').click(),
+]);
+const ticketFile = ticketDownload.suggestedFilename();
+check(ticketFile === 'issue-TK-0001-gst-wrong-gstin-case-test.txt', `saved ticket downloads the expected TXT name (got ${ticketFile})`);
+const ticketTxt = fs.readFileSync(await ticketDownload.path(), 'utf8');
+for (const expected of [
+  'Ticket: TK-0001', 'Kind: Real-world case to add', 'Category: GST and returns',
+  'Department: Learning content', 'Subject: GST wrong GSTIN "case", test',
+  'Line one', 'Line "two" with comma, and GSTIN.', 'Corrected in GSTR-1.',
+  'help-and-support/issue-TK-0001-gst-wrong-gstin-case-test.txt',
+  'TRAINING / PRACTICE NOTE:',
+]) check(ticketTxt.includes(expected), `ticket TXT includes ${expected}`);
+await sleep(250);
+check((await page.locator('#tk-form').count()) === 0, 'saving a ticket closes the modal');
+const supportState = await readState();
+check(supportState.tickets.length === 1 && supportState.tickets[0].no === 'TK-0001', 'ticket is saved in localStorage');
+check(supportState.tickets[0].department === 'Learning content' && supportState.tickets[0].category === 'GST and returns', 'ticket keeps the chosen category and department preset');
+check(/TK-0001/.test(await txt()) && /GST wrong GSTIN "case", test/.test(await txt()), 'new ticket appears in the support list');
+await click('[data-view-ticket]');
+await page.waitForSelector('.modal', { timeout: 5000 });
+check(/TK-0001/.test(await page.locator('.modal').innerText()) && /Corrected in GSTR-1\./.test(await page.locator('.modal').innerText()), 'ticket view modal shows the saved details');
+check((await page.locator('.modal [data-close-ticket]').count()) === 1, 'open ticket offers Mark Closed');
+await click('.modal [data-close-ticket]');
+await sleep(300);
+check((await readState()).tickets[0].status === 'Closed', 'ticket can be marked Closed');
+const [csvDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-dl-all-csv]').click(),
+]);
+check(csvDownload.suggestedFilename().startsWith('student-issues-'), 'CSV download has a dated file name');
+const csvText = fs.readFileSync(await csvDownload.path(), 'utf8');
+const csvLines = csvText.split('\n');
+check(csvLines.length === 2, 'CSV holds a header plus one ticket row');
+check(csvLines[0].startsWith('"ticket_no","date","student","kind"'), 'CSV carries the expected column headers');
+check(/"GST wrong GSTIN ""case"", test"/.test(csvLines[1]), 'CSV escapes quotes in the subject');
+check(/Line one Line ""two"" with comma, and GSTIN\./.test(csvLines[1]), 'CSV flattens newlines and escapes quotes in the situation');
+check(csvLines[1].includes('help-and-support/issue-TK-0001-gst-wrong-gstin-case-test.txt'), 'CSV includes the suggested help-and-support file path');
+check(/"Closed"/.test(csvLines[1]), 'CSV reflects the closed ticket status');
+const [progressDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-dl-progress]').click(),
+]);
+check(progressDownload.suggestedFilename().startsWith('taxpractice-progress-'), 'progress backup download has a descriptive file name');
+const backup = JSON.parse(fs.readFileSync(await progressDownload.path(), 'utf8'));
+check(backup.tickets.length === 1 && backup.tickets[0].no === 'TK-0001', 'progress backup includes the saved ticket');
+check(backup.gamification.xp === 60 && backup.setup.scenarioId === 'gst-goods-trader', 'progress backup includes XP and scenario choice');
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.content', { timeout: 8000 });
+await sleep(300);
+check((await txt()).includes('GST wrong GSTIN "case", test') && /Closed/.test(await txt()), 'closed ticket persists on the support page after reload');
 
 // Final error check and summary.
 check(errors.length === 0, `no console/page errors during the run (${errors.slice(0, 5).join(' | ')})`);

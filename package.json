@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Offline-friendly practice platform for GST, Income Tax, TDS, PF/ESI and accounting.",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.js"
   }
 }
