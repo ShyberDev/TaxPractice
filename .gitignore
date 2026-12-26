@@ -1,0 +1,14 @@
+node_modules/
+*.log
+.DS_Store
+.superpowers/
+.tp-cache/
+*.zip
+*.xlsx
+*.xlsm
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.gs
