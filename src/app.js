@@ -12,6 +12,8 @@ import { itrUtilityPage } from './training/itr-utility.js';
 import { gstPortalPage } from './training/gstportal.js';
 import { welcomePage } from './training/welcome.js';
 import { practiceDataPage } from './training/practice-data.js';
+import { sampleDocumentsPage } from './training/sample-documents.js';
+import { rightToKnowPage } from './training/right-to-know.js';
 import { pathPage, journeyCardHtml, onboardingBannerHtml } from './training/path.js';
 import { computeProgress } from './progress.js';
 import {
@@ -33,6 +35,8 @@ const routes = {
   welcome: welcomePage,
   path: pathPage,
   'practice-data': practiceDataPage,
+  'sample-documents': sampleDocumentsPage,
+  'right-to-know': rightToKnowPage,
   learning: learningPage,
 };
 
@@ -48,6 +52,8 @@ const NAV = [
       { route: 'training', label: 'Question Bank', ico: 'QB', params: { tab: 'quiz' } },
       { route: 'training', label: 'Training Home', ico: 'TH', params: { tab: 'home' } },
       { route: 'practice-data', label: 'Practice Data', ico: 'PD' },
+      { route: 'sample-documents', label: 'Sample Documents', ico: 'SD' },
+      { route: 'right-to-know', label: 'Right to Know', ico: 'RK' },
     ],
   },
   {
@@ -135,7 +141,8 @@ function sidebarHtml(route, params) {
     return `<a class="nav-link ${active ? 'active' : ''}" href="${hashFor(item)}" ${active ? 'aria-current="page"' : ''}>
       <span class="nav-ico" aria-hidden="true">${esc(item.ico)}</span>${esc(item.label)}</a>`;
   }).join('');
-  return `<aside class="sidebar" id="sidebar">
+  return `<button type="button" class="side-peek" id="sidePeek" aria-label="Show navigation menu" title="Show menu">›</button>
+  <aside class="sidebar" id="sidebar">
     <a class="side-brand" href="#learning"><span class="logo-dot">TP</span> TaxPractice<span class="brand-tag">SaaS</span></a>
     ${NAV.map((section) => {
       const open = section.items.some((item) => isActive(item, route, params));
@@ -583,6 +590,7 @@ function render() {
   </div>
   <div id="approval-notice" class="approval-notice" role="status" hidden></div>`;
   $('#menuBtn')?.addEventListener('click', () => $('#sidebar')?.classList.toggle('open'));
+  $('#sidePeek')?.addEventListener('click', () => $('#sidebar')?.classList.add('open'));
   $('#logoutBtn')?.addEventListener('click', () => {
     logoutUser();
     history.replaceState(null, '', location.pathname + location.search);

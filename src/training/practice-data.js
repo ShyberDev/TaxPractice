@@ -162,6 +162,8 @@ export function practiceDataPage() {
         <p>One place for the business details, books and training records you reuse — plus backup, restore and reset controls. Data is stored only in this browser.</p>
       </div>
       <div class="toolbar">
+        <a class="btn sm ghost" href="#sample-documents">Sample Documents</a>
+        <a class="btn sm ghost" href="#right-to-know">Right to Know</a>
         <a class="btn sm ghost" href="#path">Learning Path</a>
         <a class="btn sm ghost" href="#welcome">Starter onboarding</a>
         <a class="btn sm ghost" href="#dashboard">← Dashboard</a>

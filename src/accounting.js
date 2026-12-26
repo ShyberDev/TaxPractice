@@ -11,6 +11,13 @@ import {
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 const today = () => todayISO();
 const SAME_STATE = () => true;
+const DEFAULT_INVOICE_TERMS = [
+  '1. Payment due within 30 days from the invoice date.',
+  '2. Interest at 18% per annum is payable on delayed payment (practice term).',
+  '3. Goods once sold will not be taken back except with an approved credit note.',
+  '4. Subject to Hyderabad jurisdiction (practice term).',
+].join('\n');
+const brText = (s) => esc(s || '').replace(/\n/g, '<br>');
 
 export function contactOptions(type, selected = '') {
   return [`<option value="">— select —</option>`,
@@ -154,18 +161,24 @@ export function salesPage() {
 function printInvoice(inv) {
   const rows = (inv.lines || []).map((l) => `<tr><td>${esc(l.desc)}</td><td>${esc(l.hsn || '—')}</td><td class="num">${money(l.qty)}</td><td class="num">${money(l.rate)}</td><td class="num">${money(l.gstRate)}%</td><td class="num">${money(l.qty * l.rate)}</td></tr>`).join('');
   const isSame = inv.igst === 0;
+  const shipName = inv.shipName || inv.buyerName;
+  const shipGstin = inv.shipName ? inv.shipGstin : inv.buyerGstin;
+  const shipState = inv.shipName ? inv.shipState : inv.buyerState;
   printView(`Tax Invoice ${inv.no}`, `
     <h1>TAX INVOICE</h1>
-    <div class="box"><b>${esc(state.company.name)}</b><br>${esc(state.company.address)}<br>${state.company.gstin ? `GSTIN: ${esc(state.company.gstin)}` : 'GSTIN: not registered'}</div>
-    <p><b>Invoice:</b> ${esc(inv.no)} &nbsp; <b>Date:</b> ${dmy(inv.date)} &nbsp; <b>Mode:</b> ${esc(inv.paymentMode)}</p>
-    <p><b>Bill to:</b><br>${esc(inv.buyerName)}<br>${esc(inv.buyerAddress || '')}${inv.buyerGstin ? `<br>GSTIN: ${esc(inv.buyerGstin)}` : ''}${inv.buyerState ? `<br>Place of supply: ${esc(inv.buyerState)}` : ''}</p>
+    <div class="box"><b>${esc(state.company.name)}</b><br>${brText(state.company.address)}<br>${state.company.gstin ? `GSTIN: ${esc(state.company.gstin)}` : 'GSTIN: not registered'}</div>
+    <p><b>Invoice:</b> ${esc(inv.no)} &nbsp; <b>Date:</b> ${dmy(inv.date)} &nbsp; <b>Due date:</b> ${dmy(inv.dueDate)} &nbsp; <b>Mode:</b> ${esc(inv.paymentMode)}</p>
+    <table><tbody><tr><td style="width:50%;vertical-align:top"><b>Bill to:</b><br>${brText(inv.buyerName)}${inv.buyerAddress ? `<br>${esc(inv.buyerAddress)}` : ''}${inv.buyerGstin ? `<br>GSTIN: ${esc(inv.buyerGstin)}` : ''}${inv.buyerState ? `<br>State: ${esc(inv.buyerState)}` : ''}${inv.buyerPhone ? `<br>Phone: ${esc(inv.buyerPhone)}` : ''}</td>
+      <td style="width:50%;vertical-align:top"><b>Ship to:</b><br>${brText(shipName)}${shipGstin ? `<br>GSTIN: ${esc(shipGstin)}` : ''}${shipState ? `<br>State: ${esc(shipState)}` : ''}${inv.buyerState ? `<br>Place of supply: ${esc(inv.buyerState)}` : ''}</td></tr></tbody></table>
     <table><thead><tr><th>Description</th><th>HSN/SAC</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">GST</th><th class="num">Amount</th></tr></thead><tbody>${rows}</tbody></table>
     <table><tbody>
       <tr><td>Taxable value</td><td class="num">${fmtINR(inv.taxable)}</td></tr>
       ${isSame ? `<tr><td>CGST</td><td class="num">${fmtINR(inv.cgst)}</td></tr><tr><td>SGST</td><td class="num">${fmtINR(inv.sgst)}</td></tr>` : `<tr><td>IGST</td><td class="num">${fmtINR(inv.igst)}</td></tr>`}
       <tr><td><b>Total</b></td><td class="num"><b>${fmtINR(inv.total)}</b></td></tr>
     </tbody></table>
-    <p class="muted">Training sample — not a government document. ${inv.notes ? esc(inv.notes) : ''}</p>`);
+    ${inv.terms ? `<div class="box"><b>Terms &amp; Conditions</b><br>${brText(inv.terms)}</div>` : ''}
+    ${inv.notes ? `<p><b>Notes:</b> ${esc(inv.notes)}</p>` : ''}
+    <p class="muted">Training sample — not a government document.</p>`);
 }
 
 export function invoicePage() {
@@ -183,17 +196,26 @@ export function invoicePage() {
             <div class="field"><label class="req">Dated</label><input name="date" type="date" value="${date}" required></div>
             <div class="field"><label>Payment Mode</label><select name="paymentMode"><option>Cash</option><option>Online</option><option>Cheque</option><option>Credit</option></select></div>
             <div class="field"><label>Due Date</label><input name="dueDate" type="date" value="${due}"></div>
-            <div class="field full"><label>Terms &amp; Conditions</label><input name="terms" placeholder="Optional terms printed on the PDF"></div>
+            <div class="field full"><label>Terms &amp; Conditions</label><textarea name="terms" rows="3" placeholder="Terms printed on the invoice">${esc(DEFAULT_INVOICE_TERMS)}</textarea></div>
           </div>
           <hr>
           <h3>Buyer &amp; shipping details</h3>
           <div class="form-grid">
+            <div class="field full"><label for="buyerSearch">Search saved customer to identify</label><input id="buyerSearch" name="buyerSearch" type="search" placeholder="Type customer name, GSTIN, phone or state" autocomplete="off"><span class="hint">Filters the buyer list below. Pick a saved customer to fill bill-to and ship-to details.</span></div>
             <div class="field full"><label class="req">Buyer (Bill To)</label><select name="buyerPick">${contactOptions('Customer')}</select><span class="hint">Choose a saved customer or type the details below.</span></div>
             <div class="field full"><label class="req">Buyer Name &amp; Address</label><textarea name="buyerName" rows="2" placeholder="Name on the first line, address next" required></textarea></div>
             <div class="field"><label>GSTIN</label><input name="buyerGstin" placeholder="Buyer GSTIN (optional)"></div>
             <div class="field"><label>State (Place of Supply)</label><select name="buyerState">${stateOptions(state.company.state)}</select></div>
             <div class="field"><label>Phone</label><input name="buyerPhone"></div>
             <div class="field"><label>Email</label><input name="buyerEmail" type="email"></div>
+          </div>
+          <hr>
+          <h3>Shipping details</h3>
+          <label class="check" style="margin-bottom:10px"><input type="checkbox" name="shipSame" checked> Ship to the same address as the buyer</label>
+          <div class="form-grid" data-ship-fields>
+            <div class="field full"><label>Ship to (Name &amp; Address)</label><textarea name="shipName" rows="2" placeholder="Delivery name and address"></textarea></div>
+            <div class="field"><label>Shipping GSTIN</label><input name="shipGstin" placeholder="Optional"></div>
+            <div class="field"><label>Shipping State</label><select name="shipState">${stateOptions(state.company.state)}</select></div>
           </div>
           <hr>
           <h3>Item rows</h3>
@@ -243,6 +265,33 @@ export function invoicePage() {
         $('[data-total-igst]', form).style.display = showIgst ? '' : 'none';
         return { same, totals };
       }
+      const buyerSearch = $('#buyerSearch', form);
+      const filterBuyers = () => {
+        const q = String(buyerSearch?.value || '').trim().toLowerCase();
+        [...form.buyerPick.options].forEach((opt) => {
+          if (!opt.value) return;
+          const c = state.contacts.find((x) => x.name === opt.value) || {};
+          const hay = [c.name, c.gstin, c.phone, c.email, c.state, c.address].filter(Boolean).join(' ').toLowerCase();
+          const show = !q || hay.includes(q);
+          opt.hidden = !show;
+          opt.disabled = !show;
+        });
+      };
+      const shipFields = { name: form.shipName, gstin: form.shipGstin, state: form.shipState };
+      const syncShipping = () => {
+        const same = !!form.shipSame?.checked;
+        Object.values(shipFields).forEach((el) => { if (el) el.disabled = same; });
+        if (same) {
+          if (shipFields.name) shipFields.name.value = form.buyerName.value;
+          if (shipFields.gstin) shipFields.gstin.value = form.buyerGstin.value;
+          if (shipFields.state) shipFields.state.value = form.buyerState.value;
+        }
+      };
+      buyerSearch?.addEventListener('input', filterBuyers);
+      form.shipSame?.addEventListener('change', syncShipping);
+      form.buyerName.addEventListener('input', () => { if (form.shipSame?.checked) syncShipping(); });
+      form.buyerGstin.addEventListener('input', () => { if (form.shipSame?.checked) syncShipping(); });
+      form.buyerState.addEventListener('change', () => { if (form.shipSame?.checked) syncShipping(); });
       form.buyerPick.addEventListener('change', () => {
         const c = state.contacts.find((x) => x.name === form.buyerPick.value);
         if (c) {
@@ -252,11 +301,13 @@ export function invoicePage() {
           form.buyerEmail.value = c.email || '';
           form.buyerState.value = c.state || state.company.state;
           form.buyerState.dispatchEvent(new Event('change'));
+          syncShipping();
         }
         recalc();
       });
       form.buyerState.addEventListener('change', recalc);
       form.addEventListener('input', recalc);
+      syncShipping();
       recalc();
 
       const collect = (status) => {
@@ -265,10 +316,14 @@ export function invoicePage() {
         if (!data.buyerName.trim()) { toast('Enter buyer name'); return null; }
         if (!lines.length) { toast('Add at least one item row'); return null; }
         const { same, totals } = recalc();
+        const sameShip = !!data.shipSame;
         return {
           id: uid('inv'), no: data.no || no, date: data.date || date, dueDate: data.dueDate || date,
           paymentMode: data.paymentMode, buyerName: data.buyerName.trim(), buyerGstin: data.buyerGstin.trim(),
           buyerState: data.buyerState, buyerPhone: data.buyerPhone, buyerEmail: data.buyerEmail,
+          shipName: sameShip ? data.buyerName.trim() : String(data.shipName || '').trim(),
+          shipGstin: sameShip ? data.buyerGstin.trim() : String(data.shipGstin || '').trim(),
+          shipState: sameShip ? data.buyerState : data.shipState,
           lines, sameState: same, paymentState: same,
           taxable: totals.taxable, cgst: totals.cgst, sgst: totals.sgst, igst: totals.igst, total: totals.total,
           paid: data.paymentMode === 'Credit' ? 0 : totals.total,
