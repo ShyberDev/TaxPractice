@@ -68,6 +68,17 @@ const IMRAN = {
   vehicle: 'MH12PR0001',
 };
 
+const NAVEEN = {
+  name: 'Naveen Reddy',
+  pan: 'AAAPN9012F',
+  biz: 'Deccan Exports',
+  gstin: '36AAAPN9012F1Z8',
+  iec: '0990123456',
+  lut: 'AD36PRAC0001',
+  address: 'Unit 12, Practice Trade Centre, Hyderabad, Telangana 500001',
+  bank: 'Practice Bank',
+};
+
 const EMPLOYER = {
   name: 'Practice Software Ltd',
   tan: 'HYDP12345A',
@@ -598,6 +609,91 @@ function prakashAisHtml() {
 }
 
 // ---------------------------------------------------------------------------
+// Deccan Exports — imports and exports business
+// ---------------------------------------------------------------------------
+
+function deccanExportsSalesHtml() {
+  const rows = [
+    ['EXP-01', '15/05/2025', 'Practice Retail LLC, Dubai, UAE', 'SB-4501', 'FIRC-501', 2400000],
+    ['EXP-02', '18/08/2025', 'Practice Mart Inc, New Jersey, USA', 'SB-4602', 'FIRC-602', 2000000],
+    ['EXP-03', '10/11/2025', 'Practice Trading Pte Ltd, Singapore', 'SB-4703', 'FIRC-703', 2600000],
+    ['EXP-04', '20/01/2026', 'Practice Home Ltd, London, UK', 'SB-4804', 'FIRC-804', 2000000],
+  ];
+  return `<div class="doc-paper doc-bank">
+    <div class="doc-bank-top">
+      <div class="doc-logo">DE</div>
+      <div><b>${esc(NAVEEN.biz)}</b><div class="small muted">${esc(NAVEEN.address)}</div></div>
+      <div class="doc-bank-right small">IEC: <b>${esc(NAVEEN.iec)}</b><br>LUT: ${esc(NAVEEN.lut)}</div>
+    </div>
+    <div class="doc-bank-title">EXPORT SALES AND SHIPMENT SUMMARY — FY 2025-26</div>
+    <div class="doc-kv-grid">
+      <div><span>Proprietor</span><b>${esc(NAVEEN.name)}</b></div>
+      <div><span>PAN</span><b class="mono">${esc(NAVEEN.pan)}</b></div>
+      <div><span>GSTIN</span><b class="mono">${esc(NAVEEN.gstin)}</b></div>
+      <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
+    </div>
+    <div class="doc-table-scroll"><table class="doc-table">
+      <thead><tr><th>Invoice</th><th>Date</th><th>Foreign buyer</th><th>Shipping bill</th><th>Bank / FIRC ref</th><th class="num">FOB value (₹)</th></tr></thead>
+      <tbody>${rows.map(([inv, dt, buyer, sb, firc, amt]) => `<tr><td>${esc(inv)}</td><td>${esc(dt)}</td><td>${esc(buyer)}</td><td>${esc(sb)}</td><td>${esc(firc)}</td><td class="num">${inr0(amt)}</td></tr>`).join('')}
+      <tr class="doc-total"><td colspan="5"><b>Total export sales</b></td><td class="num"><b>${inr0(9000000)}</b></td></tr></tbody>
+    </table></div>
+    <p class="doc-foot">Practice summary. Exports are zero-rated when made under a valid LUT. Report export sales in GSTR-1 Table 6A if registered. Foreign exchange is realised through the bank; keep FIRC / bank realisation advice and shipping bills.</p>
+  </div>`;
+}
+
+function deccanImportsHtml() {
+  const rows = [
+    ['Imported goods — 3 overseas suppliers', 'Bills of entry BOE-1001 to 1003', 3500000],
+    ['Local purchases — 2 Indian suppliers', 'Purchase invoices LP-01 and LP-02', 1800000],
+    ['Customs duty paid', 'Bills of entry BOE-1001 to 1003', 500000],
+    ['Freight and insurance', 'Forwarder invoices FR-01 to FR-04', 400000],
+    ['Port and clearing charges', 'Customs broker bills CHA-01 to CHA-04', 120000],
+  ];
+  return `<div class="doc-paper">
+    <div class="doc-form-head">
+      <div><div class="small muted">IMPORT PURCHASES, DUTY AND CLEARING — FY 2025-26</div><h3>${esc(NAVEEN.biz)}</h3><div class="small muted">${esc(NAVEEN.name)} · PAN ${esc(NAVEEN.pan)} · IEC ${esc(NAVEEN.iec)}</div></div>
+      <div class="doc-form-badge">PRACTICE<br>IMPORT FILE</div>
+    </div>
+    <div class="doc-table-scroll"><table class="doc-table">
+      <thead><tr><th>Particulars</th><th>Reference</th><th class="num">Amount (₹)</th></tr></thead>
+      <tbody>${rows.map(([l, r, v]) => `<tr><td>${esc(l)}</td><td class="small muted">${esc(r)}</td><td class="num">${inr0(v)}</td></tr>`).join('')}
+      <tr class="doc-total"><td colspan="2"><b>Total purchase, duty and import cost</b></td><td class="num"><b>${inr0(6320000)}</b></td></tr></tbody>
+    </table></div>
+    <p class="doc-foot">Practice working. Keep bills of entry, supplier invoices, freight bills and customs receipts. Import GST credit is allowed only if conditions are met and the goods are used for business; otherwise the tax cost stays in the cost of goods.</p>
+  </div>`;
+}
+
+function deccanPnlHtml() {
+  const expenses = [
+    ['Customs duty', 500000],
+    ['Freight and insurance', 400000],
+    ['Port and clearing charges', 120000],
+    ['Staff salaries', 600000],
+    ['Rent', 240000],
+    ['Bank charges', 60000],
+  ];
+  return `<div class="doc-paper">
+    <div class="doc-form-head">
+      <div><div class="small muted">PROFIT &amp; LOSS WORKING — FY 2025-26</div><h3>${esc(NAVEEN.biz)}</h3><div class="small muted">${esc(NAVEEN.name)} · PAN ${esc(NAVEEN.pan)}</div></div>
+      <div class="doc-form-badge">PRACTICE<br>P&amp;L</div>
+    </div>
+    <div class="doc-table-scroll"><table class="doc-table">
+      <thead><tr><th>Particulars</th><th class="num">Amount (₹)</th></tr></thead>
+      <tbody>
+        <tr><td>Export sales</td><td class="num">${inr0(9000000)}</td></tr>
+        <tr><td>Less: cost of goods (imports ₹35,00,000 + local ₹18,00,000)</td><td class="num">${inr0(5300000)}</td></tr>
+        <tr class="doc-total"><td><b>Gross profit</b></td><td class="num"><b>${inr0(3700000)}</b></td></tr>
+        ${expenses.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${inr0(v)}</td></tr>`).join('')}
+        <tr class="doc-total"><td><b>Total expenses</b></td><td class="num"><b>${inr0(1920000)}</b></td></tr>
+        <tr class="doc-total"><td><b>Net business profit</b></td><td class="num"><b>${inr0(1780000)}</b></td></tr>
+      </tbody>
+    </table></div>
+    <div class="doc-netpay"><span>Export sales ₹${inr0(9000000)} − total cost ₹${inr0(7220000)}</span><b>Net profit ₹${inr0(1780000)}</b></div>
+    <p class="doc-foot">Practice working. This feeds Part A — P&amp;L of ITR-3. Export incentives, if any, are taxable business income. Pay advance tax during the year to avoid interest under sections 234B and 234C.</p>
+  </div>`;
+}
+
+// ---------------------------------------------------------------------------
 // Ramesh Kumar — restaurant worker with no payslip or TDS
 // ---------------------------------------------------------------------------
 
@@ -678,7 +774,11 @@ function personCardHtml(p) {
     <span class="small muted">${esc(p.tag)} · ${esc(p.city)}</span>
     <span class="doc-person-pan mono">PAN ${esc(p.pan)}</span>
     <span class="small">${esc(p.profile)}</span>
-    <span class="doc-person-file"><b>Filing:</b> ${esc(p.filing)}</span>
+    <span class="doc-person-tax">
+      <span><b>ITR to file:</b> ${esc(p.itr || p.filing)}</span>
+      <span><b>Tax paid:</b> ${esc(p.taxPaid || '—')}</span>
+      <span><b>Estimate:</b> ${esc(p.taxResult || '—')}</span>
+    </span>
   </button>`;
 }
 
@@ -745,7 +845,7 @@ export function sampleDocumentsPage() {
       title: 'Savings account statement — 01/04/2025 to 31/03/2026',
       subtitle: 'Full year statement: salary credits, household withdrawals, savings interest and FD interest.',
       body: bankStatementHtml(),
-      note: 'The credit on 31/03/2026 of <b>₹4,000</b> is savings bank interest and <b>₹25,000</b> is FD interest. Both are reported in Schedule OS (income from other sources) and should match AIS / Form 26AS. Monthly salary credits are ₹97,182 after deductions.',
+      note: 'The credit on 31/03/2026 of <b>₹4,000</b> is savings bank interest and <b>₹25,000</b> is FD interest. In the ITR-1 case P1, the savings interest is treated as exempt within the savings interest limit; FD interest <b>₹25,000</b> goes to Schedule OS. Both credits should match AIS / Form 26AS. Monthly salary credits are ₹97,182 after deductions.',
     }),
     docPaper({
       id: 'fd-certificate',
@@ -860,6 +960,40 @@ export function sampleDocumentsPage() {
       note: 'AIS is a transaction summary, not a tax total. Salary <b>₹6,00,000</b> goes to Schedule S, savings interest <b>₹15,000</b> to Schedule OS, and the property sale <b>₹25,00,000</b> is reconciled with the sale deed and Schedule CG. Always check the real AIS and Form 26AS before filing.',
     }),
     docPaper({
+      id: 'deccan-export-sales',
+      taxpayer: 'naveen-reddy',
+      cat: 'business',
+      search: 'Naveen Reddy Deccan Exports import export business export sales shipment summary foreign buyer shipping bill FIRC LUT 9000000 90,00,000 UAE USA Singapore UK AAAPN9012F',
+      kicker: 'Imports & exports · export sales',
+      title: 'Export sales and shipment summary — Deccan Exports',
+      subtitle: 'Foreign buyer invoices, shipping bills and bank realisation references for the year.',
+      body: deccanExportsSalesHtml(),
+      note: 'Export sales <b>₹90,00,000</b> are business receipts and go to the P&amp;L. Exports under a valid LUT are zero-rated; report them in GSTR-1 Table 6A if registered. Match each foreign receipt with FIRC / bank realisation advice and the shipping bill.',
+    }),
+    docPaper({
+      id: 'deccan-import-costs',
+      taxpayer: 'naveen-reddy',
+      cat: 'business',
+      search: 'Naveen Reddy Deccan Exports import purchases bills of entry customs duty 500000 clearing freight insurance local purchases 6320000 63,20,000 IEC AAAPN9012F',
+      kicker: 'Imports & exports · import costs',
+      title: 'Import purchases, customs duty and clearing statement — Deccan Exports',
+      subtitle: 'Imported goods, local purchases, customs duty, freight and port charges for the year.',
+      body: deccanImportsHtml(),
+      note: 'Total purchase, duty and import cost <b>₹63,20,000</b> feeds the P&amp;L: goods cost ₹53,00,000, customs duty ₹5,00,000, freight and insurance ₹4,00,000, and port and clearing ₹1,20,000. Keep bills of entry, customs receipts and supplier invoices. Check GST credit conditions before claiming import GST as input tax credit.',
+    }),
+    docPaper({
+      id: 'deccan-pnl',
+      taxpayer: 'naveen-reddy',
+      cat: 'business',
+      search: 'Naveen Reddy Deccan Exports profit and loss working export sales 9000000 cost 5300000 customs duty freight staff rent bank charges net profit 1780000 17,80,000 ITR-3 AAAPN9012F',
+      kicker: 'Imports & exports · profit working',
+      title: 'Profit and loss working — Deccan Exports',
+      subtitle: 'Export sales less import cost, duty, freight and running expenses to find net business profit.',
+      body: deccanPnlHtml(),
+      note: 'Net business profit <b>₹17,80,000</b> goes to the P&amp;L in ITR-3. Estimated tax in the new regime is ₹1,62,240; no TDS or advance tax is shown in this sample, so interest under section 234B of ₹6,490 makes the balance <b>₹1,68,730</b>. Pay advance tax during the year to avoid that interest.',
+      links: '<a class="btn sm ghost" href="#itr-utility?sample=sample-itr3">Open ITR-3 sample</a>',
+    }),
+    docPaper({
       id: 'ramesh-salary-record',
       taxpayer: 'ramesh-kumar',
       cat: 'salary',
@@ -887,8 +1021,8 @@ export function sampleDocumentsPage() {
   const profTotal = PROFESSION_CASES.length;
 
   const guideRows = [
-    ['1 · Pick a taxpayer', `${VAULT_TAXPAYERS.length} named people with papers`, 'Meera Krishnan, Ravi Teja, Dr. Sunitha Reddy, Prakash Rao, Ramesh Kumar and Imran Shaikh.'],
-    ['2 · Read the paper', `${docTotal} practice documents`, 'Passbook, payslip, TDS certificates, sales summary, UPI statement, land sale working, payout statement and more.'],
+    ['1 · Pick a taxpayer', `${VAULT_TAXPAYERS.length} named people with papers`, 'Meera Krishnan, Ravi Teja, Dr. Sunitha Reddy, Prakash Rao, Naveen Reddy, Ramesh Kumar and Imran Shaikh.'],
+    ['2 · Read the paper', `${docTotal} practice documents`, 'Passbook, payslip, TDS certificates, sales summary, UPI statement, land sale working, export and import papers, payout statement and more.'],
     ['3 · Trace the value', 'Where it comes from and where it goes', 'Each paper notes the income, TDS or expense and the ITR schedule it feeds.'],
     ['4 · Try a profession', `${profTotal} profession and income samples`, 'Business, profession, salary, gig, assets, foreign income, NGO and museum.'],
   ];
@@ -898,6 +1032,14 @@ export function sampleDocumentsPage() {
     <td class="mono small">${esc(n.pan)}</td>
     <td>${esc(n.profile)}</td>
     <td><a class="btn xs ghost" href="${esc(n.href)}">${esc(n.form)}</a></td>
+  </tr>`).join('');
+
+  const taxRows = VAULT_TAXPAYERS.map((p) => `<tr>
+    <td><b>${esc(p.name)}</b><br><span class="mono small">${esc(p.pan)}</span><br><span class="small muted">${esc(p.tag)}</span></td>
+    <td>${esc(p.itr)}</td>
+    <td>${esc(p.taxPaid)}</td>
+    <td><b>${esc(p.taxResult)}</b></td>
+    <td>${esc(p.taxNote)}</td>
   </tr>`).join('');
 
   const body = `
@@ -934,6 +1076,18 @@ export function sampleDocumentsPage() {
       </button>
       ${VAULT_TAXPAYERS.map(personCardHtml).join('')}
     </div>
+
+    <section class="card doc-directory doc-tax-summary">
+      <div class="section-title-row between" style="margin:0 0 8px">
+        <div><div class="eyebrow">Filing and tax at a glance</div><h2>Which ITR to file and what tax is paid</h2></div>
+        <span class="badge">${VAULT_TAXPAYERS.length} people</span>
+      </div>
+      <p class="small muted" style="margin:0 0 10px">New regime is assumed. Meera follows the ITR-1 case P1 figures. Other estimates use the practice calculator for AY 2026-27 with the sample figures shown, before any extra deduction. Verify with the current law and official utility before filing.</p>
+      <div class="doc-table-scroll"><table class="doc-table">
+        <thead><tr><th>Taxpayer</th><th>ITR to file</th><th>Tax paid (TDS)</th><th>Estimated tax / result</th><th>Basis</th></tr></thead>
+        <tbody>${taxRows}</tbody>
+      </table></div>
+    </section>
 
     <div class="card learn-tools doc-search-box">
       <form class="learn-search" role="search" onsubmit="return false">

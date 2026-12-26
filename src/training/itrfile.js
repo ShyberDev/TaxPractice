@@ -6,7 +6,7 @@ import {
   esc, $, $$, badge, table, showModal, closeModal, confirmDialog, toast, formObject, printView,
 } from '../ui.js';
 import {
-  refresh, go, stateOptions, stateCodeOf, dummyPAN, dummyRef, digits, trainingShell, kvRows,
+  refresh, go, stateOptions, stateCodeOf, stateCapital, dummyPAN, dummyRef, digits, trainingShell, kvRows,
   ensureArrays, PAN_RE, todayLong, addMonthsISO,
 } from './common.js';
 import { portalShell } from './portal.js';
@@ -185,7 +185,7 @@ export function openRegisterModal(onDone) {
           <div class="field"><label for="tp-status">Residential Status</label><select id="tp-status" name="residentialStatus"><option>Resident</option><option>Non-Resident</option></select></div>
           <div class="field"><label for="tp-state">State</label><select id="tp-state" name="state">${stateOptions(state.company.state)}</select></div>
           <div class="field full"><label for="tp-address">Flat / Door / Building</label><input id="tp-address" name="address"></div>
-          <div class="field"><label for="tp-city">Town / City / District</label><input id="tp-city" name="city" value="Hyderabad"></div>
+          <div class="field"><label for="tp-city">Town / City / District</label><input id="tp-city" name="city" value="${esc(stateCapital(state.company.state))}"></div>
           <div class="field"><label class="req" for="tp-pin">PIN Code</label><input id="tp-pin" name="pincode" maxlength="6" value="500001" required></div>
         </div>
         <div class="form-actions">

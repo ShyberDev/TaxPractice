@@ -1,4 +1,6 @@
-import { state, save, uid, nextSerial } from './store.js';
+import { state, save, uid, nextSerial, currentStudent, exportBackup } from './store.js';
+import { computeProgress } from './progress.js';
+import { levelInfo } from './gamification.js';
 import {
   round2, num, fmtINR, todayISO, niceDate, gstSplit, invoiceTotals,
   ageingBuckets, inFY, fyFromDate, sumBy, GST_RATES,
@@ -7,15 +9,16 @@ import {
   esc, $, $$, money, dmy, badge, emptyState, table, showModal, closeModal,
   confirmDialog, toast, formObject, numVal, printView,
 } from './ui.js';
+import { stateOptions } from './training/common.js';
 
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 const today = () => todayISO();
 const SAME_STATE = () => true;
-const DEFAULT_INVOICE_TERMS = [
+const defaultInvoiceTerms = () => [
   '1. Payment due within 30 days from the invoice date.',
   '2. Interest at 18% per annum is payable on delayed payment (practice term).',
   '3. Goods once sold will not be taken back except with an approved credit note.',
-  '4. Subject to Hyderabad jurisdiction (practice term).',
+  `4. Subject to ${state.company.state || 'the place of business'} jurisdiction (practice term).`,
 ].join('\n');
 const brText = (s) => esc(s || '').replace(/\n/g, '<br>');
 
@@ -196,7 +199,7 @@ export function invoicePage() {
             <div class="field"><label class="req">Dated</label><input name="date" type="date" value="${date}" required></div>
             <div class="field"><label>Payment Mode</label><select name="paymentMode"><option>Cash</option><option>Online</option><option>Cheque</option><option>Credit</option></select></div>
             <div class="field"><label>Due Date</label><input name="dueDate" type="date" value="${due}"></div>
-            <div class="field full"><label>Terms &amp; Conditions</label><textarea name="terms" rows="3" placeholder="Terms printed on the invoice">${esc(DEFAULT_INVOICE_TERMS)}</textarea></div>
+            <div class="field full"><label>Terms &amp; Conditions</label><textarea name="terms" rows="3" placeholder="Terms printed on the invoice">${esc(defaultInvoiceTerms())}</textarea></div>
           </div>
           <hr>
           <h3>Buyer &amp; shipping details</h3>
@@ -351,11 +354,6 @@ export function invoicePage() {
       });
     },
   };
-}
-
-function stateOptions(selected) {
-  const states = ['Andhra Pradesh', 'Telangana', 'Delhi', 'Tamil Nadu', 'Karnataka', 'Maharashtra', 'Gujarat', 'Uttar Pradesh', 'West Bengal', 'Rajasthan', 'Kerala', 'Bihar', 'Madhya Pradesh', 'Haryana', 'Punjab', 'Odisha', 'Assam', 'Chhattisgarh', 'Jharkhand', 'Uttarakhand', 'Himachal Pradesh', 'Goa'];
-  return states.map((s) => `<option ${s === selected ? 'selected' : ''}>${s}</option>`).join('');
 }
 
 export function challansPage() {
@@ -1157,44 +1155,165 @@ export function objectsPage() {
 // ---------------------------------------------------------------------------
 // Help & Support
 // ---------------------------------------------------------------------------
+const supportSlug = (s) => String(s || 'issue').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'issue';
+const supportStatusBadge = (s) => `<span class="badge ${/solved|resolved|closed/i.test(s) ? 'ok' : /open|pending|unsolved/i.test(s) ? 'warn' : ''}">${esc(s || '—')}</span>`;
+const ticketFileName = (t) => `issue-${t.no}-${supportSlug(t.subject)}.txt`;
+const ticketCsvRow = (t) => [
+  t.no, t.date, t.student || '', t.kind || 'Issue or mistake', t.category, t.priority, t.status,
+  t.department, t.subject, t.body, t.solution || '', t.tags || '', `help-and-support/${ticketFileName(t)}`,
+];
+const SUPPORT_CSV_HEAD = ['ticket_no', 'date', 'student', 'kind', 'category', 'priority', 'status', 'department', 'subject', 'situation', 'solution_or_expected', 'tags', 'suggested_file'];
+const csvCell = (v) => `"${String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
+const ticketsCsv = (list) => [SUPPORT_CSV_HEAD, ...list.map(ticketCsvRow)].map((r) => r.map(csvCell).join(',')).join('\n');
+function ticketText(t) {
+  return [
+    'TaxPractice — Help & Support contribution',
+    `Suggested upload path: help-and-support/${ticketFileName(t)}`,
+    `Ticket: ${t.no}`,
+    `Date: ${t.date}`,
+    `Student: ${t.student || ''}`,
+    `Kind: ${t.kind || 'Issue or mistake'}`,
+    `Category: ${t.category}`,
+    `Status: ${t.status}`,
+    `Priority: ${t.priority}`,
+    `Department: ${t.department}`,
+    `Tags / legal terms: ${t.tags || '—'}`,
+    `Subject: ${t.subject}`,
+    '',
+    'WHAT HAPPENED / SITUATION',
+    t.body || '',
+    '',
+    'HOW IT WAS SOLVED / EXPECTED RESULT',
+    t.solution || '—',
+    '',
+    '---',
+    'TRAINING / PRACTICE NOTE: verify the current Act, Rules and notifications before acting on a real matter.',
+  ].join('\n');
+}
+function downloadSupportFile(name, text, mime = 'text/plain') {
+  const blob = new Blob([text], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 export function supportPage() {
-  const rows = [...state.tickets].reverse().map((t) => [`<span class="mono">${esc(t.no)}</span>`, esc(t.subject), esc(t.category), esc(t.priority), esc(t.department), badge(t.status),
-    `<button class="btn xs ghost" data-view-ticket="${esc(t.id)}">View</button>`]);
+  const student = currentStudent();
+  const progress = computeProgress(state);
+  const xp = levelInfo(state.gamification?.xp || 0);
+  const list = [...state.tickets].reverse();
+  const rows = list.map((t) => [
+    `<span class="mono">${esc(t.no)}</span>`,
+    esc(t.subject),
+    esc(t.kind || 'Issue or mistake'),
+    esc(t.category),
+    supportStatusBadge(t.status),
+    `<span class="mono support-file">help-and-support/${esc(ticketFileName(t))}</span>`,
+    `<button class="btn xs ghost" data-view-ticket="${esc(t.id)}">View</button> <button class="btn xs ghost" data-dl-ticket="${esc(t.id)}">TXT</button>`,
+  ]);
+  const next = progress.nextStep;
   return {
-    html: `<div class="page-head"><div><h1>Help &amp; Support</h1><p>Raise a practice ticket. Your tickets go to the academy, who can pass them to support.</p></div>
-      <div class="toolbar"><button class="btn" data-new-ticket>New Ticket</button></div></div>
-      <div class="card">${table(['Ticket', 'Subject', 'Category', 'Priority', 'Department', 'Status', ''], rows, 'You have raised no ticket. Press New Ticket to ask a question or report a problem.')}</div>`,
+    html: `<div class="page-head"><div><h1>Help &amp; Support</h1><p>Raise a ticket, add a real-world case or mistake for the learning library, and download the file to upload to the GitHub help-and-support folder.</p></div>
+      <div class="toolbar"><button class="btn" data-new-ticket>New Ticket</button><button class="btn ghost" data-dl-all-csv>Download all tickets (CSV)</button><button class="btn ghost" data-dl-progress>Download progress backup</button></div></div>
+
+      <div class="inline-note">
+        <b>How saving works:</b> tickets and progress save automatically in this browser for the signed-in student. This offline practice site cannot write to GitHub by itself. Download the TXT or CSV file, then upload it to the <span class="mono">help-and-support</span> folder in the TaxPractice GitHub repository. Use the CSV file to add issues and real-world cases to the shared sheet.
+      </div>
+
+      <div class="support-grid">
+        <div class="card support-progress-card">
+          <div class="card-title-row"><h2>Student progress snapshot</h2><span class="badge ok">Saved in this browser</span></div>
+          <div class="kv">
+            <span class="k">Student</span><span class="v">${esc(student.name)} <span class="muted mono">(${esc(student.userId)})</span></span>
+            <span class="k">Level</span><span class="v">Level ${esc(String(xp.level))} · ${esc(xp.title)} · ${esc(String(xp.xp))} XP</span>
+            <span class="k">Core path</span><span class="v">${progress.overall.done} of ${progress.overall.total} steps done (${progress.overall.pct}%)</span>
+            <span class="k">Next step</span><span class="v">${next ? `${esc(next.title)}${next.href ? ` · <a href="${esc(next.href)}">Continue</a>` : ''}` : 'Core path complete'}</span>
+            <span class="k">Tickets raised</span><span class="v">${state.tickets.length}</span>
+          </div>
+          <div class="support-progress" aria-hidden="true"><span style="width:${progress.overall.pct}%"></span></div>
+          <div class="small muted">Your progress is kept between visits. Download a backup before clearing the browser or changing device.</div>
+        </div>
+        <div class="card support-guide-card">
+          <div class="card-title-row"><h2>Add to the shared help folder</h2></div>
+          <ol class="support-steps">
+            <li>Press <b>New Ticket</b> and choose the type: issue or mistake, real-world case to add, or suggestion.</li>
+            <li>Write what happened and how it was solved or what you expect. Add legal terms as tags.</li>
+            <li>The ticket gets a file name like <span class="mono">help-and-support/issue-TK-0001-gst-wrong-gstin.txt</span>. The TXT file downloads when you save.</li>
+            <li>Upload that TXT file to the <span class="mono">help-and-support</span> folder in GitHub. For the shared Excel sheet, press <b>Download all tickets (CSV)</b> and upload the CSV.</li>
+          </ol>
+          <div class="small muted">CSV files open in Excel. Use one row per issue or case so other students can collaborate and reuse the solution.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row"><h2>Your tickets and contributions</h2><span class="muted">${state.tickets.length} saved</span></div>
+        ${table(['Ticket', 'Subject', 'Type', 'Category', 'Status', 'Suggested file', ''], rows, 'You have raised no ticket. Press New Ticket to ask a question, report a mistake or add a real-world case.')}
+      </div>`,
     mount(root) {
       $('[data-new-ticket]', root).addEventListener('click', () => showModal({
-        title: 'New Ticket',
+        title: 'New Ticket or Contribution',
         body: `<form id="tk-form"><div class="form-grid">
           <div class="field full"><label class="req">Subject</label><input name="subject" placeholder="A few words: what is it about?" required></div>
-          <div class="field"><label class="req">Category</label><select name="category">${['Login and account', 'Invoices and sales', 'Purchases and stock', 'Receipts, payments and accounts', 'GST and returns', 'Payroll and HR', 'Training', 'Plan and payment', 'Android app', 'Something is not working', 'Suggestion', 'Other'].map((x) => `<option>${x}</option>`).join('')}</select></div>
+          <div class="field"><label>What is it?</label><select name="kind">${['Issue or mistake', 'Real-world case to add', 'Suggestion or improvement'].map((x) => `<option>${x}</option>`).join('')}</select></div>
+          <div class="field"><label class="req">Category</label><select name="category">${['Login and account', 'Invoices and sales', 'Purchases and stock', 'Receipts, payments and accounts', 'GST and returns', 'Income Tax', 'TDS', 'MSME', 'Private limited company', 'Right to Know case', 'Sample documents', 'Payroll and HR', 'Training', 'Website feature or design', 'Something is not working', 'Suggestion', 'Other'].map((x) => `<option>${x}</option>`).join('')}</select></div>
+          <div class="field"><label>Status</label><select name="status"><option>Open</option><option>Solved</option><option>Unsolved</option></select></div>
           <div class="field"><label>Priority</label><select name="priority"><option>Low</option><option selected>Normal</option><option>High</option><option>Urgent</option></select></div>
-          <div class="field"><label class="req">Department</label><select name="department">${['Technical Support', 'Billing and Plans', 'Accounts and GST', 'Training', 'Sales and Licences', 'General'].map((x) => `<option>${x}</option>`).join('')}</select></div>
-          <div class="field"><label>Also notify</label><input name="notify" placeholder="email addresses, commas between them"></div>
-          <div class="field full"><label class="req">Describe it</label><textarea name="body" placeholder="What did you do, what did you expect, and what happened?" required></textarea></div>
-        </div><div class="form-actions"><button type="button" class="btn ghost" data-close-modal>Cancel</button><button class="btn">Raise Ticket</button></div></form>`,
+          <div class="field"><label class="req">Department</label><select name="department">${['Technical Support', 'Billing and Plans', 'Accounts and GST', 'Training', 'Learning content', 'Sales and Licences', 'General'].map((x) => `<option>${x}</option>`).join('')}</select></div>
+          <div class="field"><label>Tags / legal terms</label><input name="tags" placeholder="e.g. GSTR-2B, ITC reversal, section 16"></div>
+          <div class="field full"><label class="req">What happened / situation</label><textarea name="body" placeholder="What did you do, what went wrong, and what papers or notices are involved?" required></textarea></div>
+          <div class="field full"><label>How it was solved / what you expect</label><textarea name="solution" placeholder="Steps taken, result, or the improvement you suggest."></textarea></div>
+          <div class="field full"><label>Also notify (optional)</label><input name="notify" placeholder="contact details, comma separated"></div>
+        </div><div class="form-actions"><button type="button" class="btn ghost" data-close-modal>Cancel</button><button class="btn">Save and download TXT</button></div></form>`,
         onMount(m) {
           const f = $('#tk-form', m);
           f.addEventListener('submit', (e) => {
             e.preventDefault(); const d = formObject(f);
-            state.tickets.push({ id: uid('tk'), no: `TK-${String(state.tickets.length + 1).padStart(4, '0')}`, subject: d.subject.trim(), category: d.category, priority: d.priority, department: d.department, notify: d.notify, body: d.body.trim(), status: 'Open', date: today() });
-            save(); closeModal(); toast('Ticket raised'); refresh();
+            const no = `TK-${String(state.tickets.length + 1).padStart(4, '0')}`;
+            const t = { id: uid('tk'), no, subject: d.subject.trim(), kind: d.kind || 'Issue or mistake', category: d.category, priority: d.priority, department: d.department, notify: d.notify || '', body: d.body.trim(), solution: (d.solution || '').trim(), tags: (d.tags || '').trim(), status: d.status || 'Open', date: today(), student: currentStudent().name, fileName: '' };
+            t.fileName = ticketFileName(t);
+            state.tickets.push(t);
+            save(); closeModal();
+            downloadSupportFile(ticketFileName(t), ticketText(t), 'text/plain');
+            toast(`Ticket ${no} saved. TXT downloaded for help-and-support.`);
+            refresh();
           });
           f.querySelector('[data-close-modal]').addEventListener('click', closeModal);
         },
       }));
+
+      $('[data-dl-all-csv]', root).addEventListener('click', () => {
+        if (!state.tickets.length) { toast('No tickets to download yet'); return; }
+        downloadSupportFile(`student-issues-${today()}.csv`, ticketsCsv([...state.tickets].reverse()), 'text/csv');
+        toast('CSV downloaded. Upload it to help-and-support in GitHub.');
+      });
+
+      $('[data-dl-progress]', root).addEventListener('click', () => {
+        downloadSupportFile(`taxpractice-progress-${supportSlug(student.name)}-${today()}.json`, exportBackup(), 'application/json');
+        toast('Progress backup downloaded');
+      });
+
+      $$('[data-dl-ticket]', root).forEach((b) => b.addEventListener('click', () => {
+        const t = state.tickets.find((x) => x.id === b.dataset.dlTicket); if (!t) return;
+        downloadSupportFile(ticketFileName(t), ticketText(t), 'text/plain');
+        toast('TXT downloaded. Upload it to help-and-support in GitHub.');
+      }));
+
       $$('[data-view-ticket]', root).forEach((b) => b.addEventListener('click', () => {
         const t = state.tickets.find((x) => x.id === b.dataset.viewTicket); if (!t) return;
         showModal({
           title: `${t.no} — ${t.subject}`,
-          body: `<div class="kv"><span class="k">Status</span><span class="v">${badge(t.status)}</span><span class="k">Category</span><span class="v">${esc(t.category)}</span><span class="k">Department</span><span class="v">${esc(t.department)}</span><span class="k">Priority</span><span class="v">${esc(t.priority)}</span></div>
-            <hr><p>${esc(t.body).replace(/\n/g, '<br>')}</p>`,
-          footer: `${t.status === 'Open' ? '<button class="btn ghost" data-close-ticket>Mark Closed</button>' : ''}<button class="btn ghost" data-close-modal>Close</button>`,
+          body: `<div class="kv"><span class="k">Status</span><span class="v">${supportStatusBadge(t.status)}</span><span class="k">Type</span><span class="v">${esc(t.kind || 'Issue or mistake')}</span><span class="k">Category</span><span class="v">${esc(t.category)}</span><span class="k">Department</span><span class="v">${esc(t.department)}</span><span class="k">Priority</span><span class="v">${esc(t.priority)}</span><span class="k">Student</span><span class="v">${esc(t.student || currentStudent().name)}</span><span class="k">Suggested file</span><span class="v mono">help-and-support/${esc(ticketFileName(t))}</span>${t.tags ? `<span class="k">Tags</span><span class="v">${esc(t.tags)}</span>` : ''}</div>
+            <div class="rtk-block"><h4>What happened / situation</h4><p>${esc(t.body).replace(/\n/g, '<br>')}</p></div>
+            ${t.solution ? `<div class="rtk-block rtk-solved"><h4>How it was solved / expected</h4><p>${esc(t.solution).replace(/\n/g, '<br>')}</p></div>` : ''}`,
+          footer: `${t.status !== 'Closed' ? '<button class="btn ghost" data-close-ticket>Mark Closed</button>' : ''}<button class="btn ghost" data-dl-ticket-modal>Download TXT</button><button class="btn ghost" data-close-modal>Close</button>`,
         });
         const m = $('.modal'); const closeBtn = $('[data-close-ticket]', m);
         closeBtn?.addEventListener('click', () => { t.status = 'Closed'; save(); closeModal(); refresh(); });
+        $('[data-dl-ticket-modal]', m)?.addEventListener('click', () => downloadSupportFile(ticketFileName(t), ticketText(t), 'text/plain'));
         $$('[data-close-modal]', m).forEach((x) => x.addEventListener('click', closeModal));
       }));
     },

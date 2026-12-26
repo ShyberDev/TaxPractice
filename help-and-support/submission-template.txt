@@ -1,0 +1,22 @@
+TaxPractice — Help & Support contribution
+Suggested upload path: help-and-support/issue-TK-0001-short-title.txt
+
+Ticket:
+Date:
+Student:
+Kind: (Issue or mistake / Real-world case to add / Suggestion or improvement)
+Category:
+Status: (Open / Solved / Unsolved)
+Priority:
+Department:
+Tags / legal terms:
+Subject:
+
+WHAT HAPPENED / SITUATION
+
+
+HOW IT WAS SOLVED / EXPECTED RESULT
+
+
+---
+TRAINING / PRACTICE NOTE: verify the current Act, Rules and notifications before acting on a real matter. Do not include real client names, PAN, Aadhaar, bank details or private documents.

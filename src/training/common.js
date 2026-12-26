@@ -25,6 +25,70 @@ export const TELANGANA_DISTRICTS = [
   'Suryapet', 'Vikarabad', 'Wanaparthy', 'Warangal', 'Yadadri Bhuvanagiri',
 ];
 
+// Main districts for each state and union territory. Students can choose
+// 'Other' when their district is not in this practice list. Telangana keeps
+// the full district list above.
+export const STATE_DISTRICTS = {
+  'Andhra Pradesh': ['Anantapur', 'Chittoor', 'East Godavari', 'Guntur', 'Krishna', 'Kurnool', 'Nellore', 'Prakasam', 'Srikakulam', 'Visakhapatnam', 'Vizianagaram', 'West Godavari', 'YSR Kadapa', 'Other'],
+  'Telangana': TELANGANA_DISTRICTS,
+  'Delhi': ['Central Delhi', 'East Delhi', 'New Delhi', 'North Delhi', 'South Delhi', 'West Delhi', 'Other'],
+  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem', 'Tirunelveli', 'Other'],
+  'Karnataka': ['Bengaluru Urban', 'Bengaluru Rural', 'Mysuru', 'Dakshina Kannada', 'Dharwad', 'Belagavi', 'Other'],
+  'Maharashtra': ['Mumbai City', 'Mumbai Suburban', 'Pune', 'Thane', 'Nagpur', 'Nashik', 'Other'],
+  'Gujarat': ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Gandhinagar', 'Bhavnagar', 'Jamnagar', 'Other'],
+  'Uttar Pradesh': ['Lucknow', 'Kanpur Nagar', 'Gautam Buddha Nagar', 'Ghaziabad', 'Varanasi', 'Prayagraj', 'Other'],
+  'West Bengal': ['Kolkata', 'Howrah', 'North 24 Parganas', 'South 24 Parganas', 'Darjeeling', 'Hooghly', 'Other'],
+  'Rajasthan': ['Jaipur', 'Jodhpur', 'Udaipur', 'Kota', 'Ajmer', 'Other'],
+  'Kerala': ['Thiruvananthapuram', 'Ernakulam', 'Kozhikode', 'Thrissur', 'Kollam', 'Other'],
+  'Bihar': ['Patna', 'Gaya', 'Muzaffarpur', 'Bhagalpur', 'Darbhanga', 'Purnia', 'Other'],
+  'Madhya Pradesh': ['Bhopal', 'Indore', 'Gwalior', 'Jabalpur', 'Ujjain', 'Other'],
+  'Haryana': ['Gurugram', 'Faridabad', 'Panipat', 'Ambala', 'Hisar', 'Karnal', 'Other'],
+  'Punjab': ['Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Mohali', 'Other'],
+  'Odisha': ['Khordha', 'Cuttack', 'Ganjam', 'Sambalpur', 'Balasore', 'Other'],
+  'Assam': ['Kamrup Metropolitan', 'Dibrugarh', 'Cachar', 'Sonitpur', 'Nagaon', 'Jorhat', 'Other'],
+  'Chhattisgarh': ['Raipur', 'Bilaspur', 'Durg', 'Bastar', 'Korba', 'Rajnandgaon', 'Other'],
+  'Jharkhand': ['Ranchi', 'East Singhbhum', 'Dhanbad', 'Bokaro', 'Hazaribagh', 'Other'],
+  'Uttarakhand': ['Dehradun', 'Haridwar', 'Nainital', 'Udham Singh Nagar', 'Other'],
+  'Himachal Pradesh': ['Shimla', 'Kangra', 'Mandi', 'Solan', 'Una', 'Other'],
+  'Goa': ['North Goa', 'South Goa', 'Other'],
+  'Arunachal Pradesh': ['Itanagar', 'Tawang', 'West Kameng', 'East Kameng', 'Papum Pare', 'Lower Subansiri', 'Other'],
+  'Manipur': ['Imphal West', 'Imphal East', 'Thoubal', 'Churachandpur', 'Other'],
+  'Meghalaya': ['East Khasi Hills', 'West Garo Hills', 'Ri Bhoi', 'Other'],
+  'Mizoram': ['Aizawl', 'Lunglei', 'Champhai', 'Other'],
+  'Nagaland': ['Kohima', 'Dimapur', 'Mokokchung', 'Other'],
+  'Sikkim': ['Gangtok', 'East Sikkim', 'West Sikkim', 'Other'],
+  'Tripura': ['West Tripura', 'Sepahijala', 'Gomati', 'Other'],
+  'Jammu and Kashmir': ['Srinagar', 'Jammu', 'Anantnag', 'Baramulla', 'Udhampur', 'Other'],
+  'Ladakh': ['Leh', 'Kargil', 'Other'],
+  'Chandigarh': ['Chandigarh'],
+  'Puducherry': ['Puducherry', 'Karaikal', 'Mahe', 'Yanam', 'Other'],
+  'Andaman and Nicobar Islands': ['Port Blair', 'Nicobar', 'Other'],
+  'Dadra and Nagar Haveli and Daman and Diu': ['Daman', 'Diu', 'Silvassa', 'Other'],
+  'Lakshadweep': ['Kavaratti', 'Other'],
+};
+
+export const STATE_CAPITALS = {
+  'Andhra Pradesh': 'Amaravati', 'Telangana': 'Hyderabad', 'Delhi': 'New Delhi',
+  'Tamil Nadu': 'Chennai', 'Karnataka': 'Bengaluru', 'Maharashtra': 'Mumbai',
+  'Gujarat': 'Gandhinagar', 'Uttar Pradesh': 'Lucknow', 'West Bengal': 'Kolkata',
+  'Rajasthan': 'Jaipur', 'Kerala': 'Thiruvananthapuram', 'Bihar': 'Patna',
+  'Madhya Pradesh': 'Bhopal', 'Haryana': 'Chandigarh', 'Punjab': 'Chandigarh',
+  'Odisha': 'Bhubaneswar', 'Assam': 'Dispur', 'Chhattisgarh': 'Raipur',
+  'Jharkhand': 'Ranchi', 'Uttarakhand': 'Dehradun', 'Himachal Pradesh': 'Shimla',
+  'Goa': 'Panaji', 'Arunachal Pradesh': 'Itanagar', 'Manipur': 'Imphal',
+  'Meghalaya': 'Shillong', 'Mizoram': 'Aizawl', 'Nagaland': 'Kohima',
+  'Sikkim': 'Gangtok', 'Tripura': 'Agartala', 'Jammu and Kashmir': 'Jammu',
+  'Ladakh': 'Leh', 'Chandigarh': 'Chandigarh', 'Puducherry': 'Puducherry',
+  'Andaman and Nicobar Islands': 'Port Blair', 'Dadra and Nagar Haveli and Daman and Diu': 'Daman',
+  'Lakshadweep': 'Kavaratti',
+};
+
+// True for the eight union territories.
+export const UNION_TERRITORIES = [
+  'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry',
+];
+
 export const MONTHS_2026 = [
   ['2026-11', 'November 2026'], ['2026-10', 'October 2026'], ['2026-09', 'September 2026'],
   ['2026-08', 'August 2026'], ['2026-07', 'July 2026'], ['2026-06', 'June 2026'],
@@ -53,6 +117,19 @@ export function stateOptions(selected = '') {
 
 export function stateCodeOptions(selected = '') {
   return STATES.map(([name, code]) => `<option value="${code}" ${String(code) === String(selected) ? 'selected' : ''}>${esc(name)} (${code})</option>`).join('');
+}
+
+export function districtsForState(name) {
+  const list = STATE_DISTRICTS[name];
+  return Array.isArray(list) && list.length ? list : ['Other'];
+}
+
+export function stateCapital(name) {
+  return STATE_CAPITALS[name] || name || '';
+}
+
+export function isUnionTerritory(name) {
+  return UNION_TERRITORIES.includes(name);
 }
 
 export function dummyPAN(existing = []) {

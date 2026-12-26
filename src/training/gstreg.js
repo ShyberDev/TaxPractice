@@ -3,7 +3,7 @@ import { fmtINR, todayISO, niceDate } from '../calc.js';
 import { esc, $, $$, badge, table, emptyState, toast, formObject, confirmDialog, printView } from '../ui.js';
 import {
   refresh, go, stateOptions, stateCodeOf, digits, trainingShell, kvRows,
-  ensureArrays, PAN_RE, TELANGANA_DISTRICTS, GSTIN_RE, todayLong,
+  ensureArrays, PAN_RE, districtsForState, stateCapital, GSTIN_RE, todayLong,
 } from './common.js';
 import { APPROVAL_SECONDS, startWait, waitTimerHtml, timerChip, approvedStamp } from '../approvals.js';
 import { gstShell } from './gstportal.js';
@@ -78,7 +78,7 @@ function partAPage(params) {
           <option value="GST Practitioner">GST Practitioner</option><option value="Non Resident Taxable Person">Non Resident Taxable Person</option>
           <option value="United Nation Body">United Nation Body</option><option value="Other Notified Person">Other Notified Person</option></select></div>
         <div class="field"><label class="req">State / UT</label><select name="state" required>${stateOptions(state.company.state)}</select></div>
-        <div class="field"><label>District</label><select name="district">${['Hyderabad', 'Rangareddy', 'Medchal-Malkajgiri', 'Sangareddy', 'Warangal', 'Other'].map((d) => `<option>${d}</option>`).join('')}</select></div>
+        <div class="field"><label>District</label><select name="district">${districtsForState(state.company.state).map((d) => `<option>${esc(d)}</option>`).join('')}</select></div>
         <div class="field"><label class="req">Legal Name of Business</label><input name="legalName" value="${esc(state.company.legalName || '')}" required></div>
         <div class="field"><label class="req">PAN</label><input name="pan" value="${esc(state.company.pan || '')}" maxlength="10" style="text-transform:uppercase" placeholder="AAAPA1234A" required></div>
         <div class="field"><label>PAN holder type</label><select name="panKind">${['Individual / Proprietor', 'Company', 'Firm / LLP', 'Hindu Undivided Family', 'Trust', 'Association of Persons', 'Government'].map((x) => `<option>${x}</option>`).join('')}</select></div>
@@ -117,6 +117,11 @@ function mountPartA(root) {
     toast(`OTP ${app.otp} verified (practice) — TRN ${trn} generated`);
     go(`#training?tab=gstreg&id=${id}`);
   });
+  const stateSel = form.querySelector('[name="state"]');
+  const distSel = form.querySelector('[name="district"]');
+  stateSel?.addEventListener('change', () => {
+    if (distSel) distSel.innerHTML = districtsForState(stateSel.value).map((d) => `<option>${esc(d)}</option>`).join('');
+  });
 }
 
 function partBProgress(app) {
@@ -141,7 +146,7 @@ function detailPage(params, app) {
   const prog = partBProgress(app);
   const editable = app.status === 'Draft';
   const dis = editable ? '' : 'disabled';
-  const stateList = ['Hyderabad', 'Rangareddy', 'Medchal-Malkajgiri', 'Sangareddy', 'Warangal', 'Other'];
+  const stateList = districtsForState(app.state);
   const opts = (list, val) => list.map((x) => `<option ${String(x) === String(val || '') ? 'selected' : ''}>${esc(x)}</option>`).join('');
 
   const progress = `<div class="card">
@@ -218,7 +223,7 @@ function detailPage(params, app) {
         <div class="field full"><label class="req">Flat / Door / Building / Floor</label><input name="b_placeAddress" value="${esc(b.placeAddress || state.company.address || '')}" ${dis}></div>
         <div class="field"><label>Road / Street / Locality</label><input name="b_placeStreet" value="${esc(b.placeStreet || '')}" ${dis}></div>
         <div class="field"><label class="req">District</label><select name="b_placeDistrict" ${dis}>${opts(stateList, b.placeDistrict || app.district)}</select></div>
-        <div class="field"><label class="req">PIN Code</label><input name="b_placePincode" value="${esc(b.placePincode || '500001')}" maxlength="6" ${dis}></div>
+        <div class="field"><label class="req">PIN Code</label><input name="b_placePincode" value="${esc(b.placePincode || state.company.pincode || '')}" maxlength="6" placeholder="6-digit PIN" ${dis}></div>
         <div class="field"><label>Premises type</label><select name="b_premisesType" ${dis}>${opts(PREMISES, b.premisesType || 'Own')}</select></div>
         <div class="field"><label>Nature of possession</label><input name="b_possession" value="${esc(b.possession || '')}" placeholder="Owner / Lessor name" ${dis}></div>
       </div>
@@ -246,7 +251,7 @@ function detailPage(params, app) {
 
       <div class="section-sep"></div><h3>7. Verification</h3>
       <div class="form-grid three">
-        <div class="field"><label>Place</label><input name="b_verifyPlace" value="${esc(b.verifyPlace || 'Hyderabad')}" ${dis}></div>
+        <div class="field"><label>Place</label><input name="b_verifyPlace" value="${esc(b.verifyPlace || stateCapital(app.state))}" ${dis}></div>
         <div class="field"><label>Date</label><input name="b_verifyDate" value="${esc(b.verifyDate || todayISO())}" ${dis}></div>
         <div class="field full"><label class="check"><input type="checkbox" name="b_declaration" ${b.declaration ? 'checked' : ''} ${dis}> I declare that the information given is true and complete to the best of my knowledge (practice declaration).</label></div>
       </div>

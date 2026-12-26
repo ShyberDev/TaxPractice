@@ -12,6 +12,7 @@ import { itrUtilityPage } from './training/itr-utility.js';
 import { gstPortalPage } from './training/gstportal.js';
 import { welcomePage } from './training/welcome.js';
 import { practiceDataPage } from './training/practice-data.js';
+import { stateOptions, stateCodeOf } from './training/common.js';
 import { sampleDocumentsPage } from './training/sample-documents.js';
 import { rightToKnowPage } from './training/right-to-know.js';
 import { pathPage, journeyCardHtml, onboardingBannerHtml } from './training/path.js';
@@ -374,6 +375,17 @@ function dashboardPage() {
         ? `<div class="inline-note ok-note" style="margin-bottom:14px">Practice book <b>${esc(state.company.name)}</b> · GSTIN <b class="mono">${esc(state.company.gstin)}</b> · <a href="#training?tab=gstret">file GST returns →</a></div>`
         : `<div class="inline-note warn-note" style="margin-bottom:14px">No GSTIN yet for <b>${esc(state.company.name || 'your practice book')}</b> — apply in <a href="#training?tab=gstreg">Training → GST Registration</a>. After Part B is submitted, the practice GST officer approves it automatically in 30 seconds (live countdown) and issues a dummy GSTIN.</div>`}
       ${approvalBanners()}
+      <div class="card state-switch">
+        <div>
+          <div class="eyebrow">Practice state / UT</div>
+          <h3 style="margin:2px 0 2px">${esc(state.company.state || 'Telangana')} <span class="muted small">(code ${esc(state.company.stateCode || stateCodeOf(state.company.state))})</span></h3>
+          <p class="small muted" style="margin:0">All 28 states and 8 union territories are available. Changing the state updates your business profile, GST state code and new invoice terms. Existing records stay unchanged. <a href="#practice-data">Edit full profile →</a></p>
+        </div>
+        <div class="field" style="margin:0;min-width:220px">
+          <label for="dashState">Change state / UT</label>
+          <select id="dashState">${stateOptions(state.company.state || 'Telangana')}</select>
+        </div>
+      </div>
       ${!state.setup?.choice ? onboardingBannerHtml(progress) : ''}
       ${journeyCardHtml(progress)}
       <div class="card">
@@ -422,6 +434,14 @@ function dashboardPage() {
           title: 'Reports',
           body: `<div class="quick-grid">${links.map(([label, href]) => `<a class="quick-tile" href="${href}"><span class="qi">▥</span>${esc(label)}</a>`).join('')}</div>`,
         });
+      });
+      $('#dashState', root)?.addEventListener('change', (e) => {
+        const name = e.target.value;
+        state.company.state = name;
+        state.company.stateCode = stateCodeOf(name);
+        save();
+        toast(`State set to ${name} (${state.company.stateCode})`);
+        render();
       });
       $$('[data-skip-starter]', root).forEach((btn) => btn.addEventListener('click', () => {
         skipStarter();

@@ -6,7 +6,7 @@ import {
   esc, $, $$, badge, table, showModal, closeModal, toast, formObject, printView,
 } from '../ui.js';
 import {
-  refresh, go, stateOptions, dummyRef, digits, trainingShell, kvRows, ensureArrays, PAN_RE, todayLong,
+  refresh, go, stateOptions, stateCapital, dummyRef, digits, trainingShell, kvRows, ensureArrays, PAN_RE, todayLong,
 } from './common.js';
 
 ensureArrays();
@@ -132,7 +132,7 @@ function openNewDeclaration(root) {
         const rec = {
           id: dummyRef('fd_', 8), pan: d.pan, name: d.name.trim(), dob: d.dob, address: d.address.trim(),
           mobile: d.mobile, email: d.email, passport: d.passport || '', entries: [], status: 'Draft',
-          createdAt: td, declarationPlace: '', declarationDate: td, declaration: false,
+          createdAt: td, declarationPlace: stateCapital(state.company.state), declarationDate: td, declaration: false,
         };
         DECL().push(rec);
         save(); closeModal();
@@ -177,7 +177,7 @@ function formPage(params, d) {
             <div class="field"><label>Mobile</label><input name="mobile" maxlength="10" value="${esc(d.mobile || '')}" ${editable ? '' : 'disabled'}></div>
             <div class="field"><label>Email</label><input name="email" type="email" value="${esc(d.email || '')}" ${editable ? '' : 'disabled'}></div>
             <div class="field"><label>Passport No.</label><input name="passport" value="${esc(d.passport || '')}" ${editable ? '' : 'disabled'}></div>
-            <div class="field"><label>Place of declaration</label><input name="declarationPlace" value="${esc(d.declarationPlace || 'Hyderabad')}" ${editable ? '' : 'disabled'}></div>
+            <div class="field"><label>Place of declaration</label><input name="declarationPlace" value="${esc(d.declarationPlace || stateCapital(state.company.state))}" ${editable ? '' : 'disabled'}></div>
             <div class="field"><label>Date of declaration</label><input name="declarationDate" type="date" value="${esc(d.declarationDate || todayISO())}" ${editable ? '' : 'disabled'}></div>
             <div class="field full"><label class="check"><input type="checkbox" name="declaration" ${d.declaration ? 'checked' : ''} ${editable ? '' : 'disabled'}> I declare that the information given in this Form 1 is true and complete, and that the assets / income declared are up to the previous year 2025-26, valued as on 31/03/2026 (practice declaration).</label></div>
           </div>

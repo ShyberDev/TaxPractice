@@ -1342,6 +1342,11 @@ h2 { font-size: 20px; letter-spacing: -.025em; }
 .doc-person-top b { font-size: 14px; }
 .doc-person-pan { font-size: 10.5px; color: #63736f; }
 .doc-person-file { font-size: 11.5px; background: #f2f8f6; border-radius: 8px; padding: 5px 7px; color: #27423d; }
+.doc-person-tax { display: grid; gap: 2px; font-size: 11.5px; background: #f2f8f6; border-radius: 8px; padding: 6px 8px; color: #27423d; }
+.doc-person-tax span { display: block; overflow-wrap: anywhere; }
+.doc-tax-summary .doc-table td { vertical-align: top; }
+.doc-tax-summary .doc-table td:first-child { min-width: 170px; }
+.doc-tax-summary .doc-table td:last-child { min-width: 260px; }
 .doc-directory { gap: 0; }
 .doc-directory-table td { vertical-align: middle; }
 .doc-directory-table .btn { white-space: nowrap; }
@@ -1358,6 +1363,9 @@ h2 { font-size: 20px; letter-spacing: -.025em; }
 .prof-keep { background: var(--brand-soft); border-radius: 8px; padding: 7px 9px; }
 .prof-actions { margin-top: 4px; }
 .docs-page .empty[hidden] { display: none; }
+.state-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.state-switch > div:first-child { min-width: 220px; flex: 1 1 320px; }
+.state-switch select { min-width: 220px; }
 
 /* ---------------------------------------------------------------------------
    Right to Know (#right-to-know)
@@ -1379,6 +1387,21 @@ h2 { font-size: 20px; letter-spacing: -.025em; }
 .rtk-term h3 { font-size: 13.5px; margin: 0 0 4px; }
 .rtk-term p { margin: 0; font-size: 12.5px; color: #425856; }
 .rtk-section-head { margin: 6px 0 -2px; }
+.rtk-filters { display: grid; gap: 8px; }
+.rtk-open { border-color: #e6c98a; }
+.rtk-open-block { border-left: 3px solid #c98a1b; padding-left: 10px; }
+.rtk-reason { background: var(--amber-soft); border-radius: 8px; padding: 7px 10px; margin-top: 8px; }
+.rtk-reason h4 { color: #8a5a12; }
+.support-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.support-progress-card, .support-guide-card { min-width: 0; }
+.support-progress { height: 8px; border-radius: 999px; background: #e6eef0; overflow: hidden; margin: 10px 0 8px; }
+.support-progress span { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.support-steps { margin: 6px 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.support-file { font-size: 11px; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .support-grid { grid-template-columns: 1fr; }
+  .support-file { white-space: normal; }
+}
 
 @media (max-width: 640px) {
   .doc-paper { padding: 12px; }
