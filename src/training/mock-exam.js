@@ -266,7 +266,8 @@ function reviewView(attempt) {
         <p class="small muted" style="margin-bottom:0">${esc(fmtDateTime(attempt.submittedAt))}${attempt.autoSubmitted ? ' · auto-submitted when the timer ended' : ''} · time taken ${esc(durationLabel(attempt.timeTakenSec))} of ${esc(durationLabel(attempt.durationSec))}</p>
       </div>
       <div class="toolbar">
-        <button type="button" class="btn sm" data-mock-download-txt>Download TXT scorecard</button>
+        ${pending.length ? '<a class="btn sm" href="#training?tab=quiz&view=mistakes" data-mock-revise>Revise these mistakes →</a>' : ''}
+        <button type="button" class="btn sm ghost" data-mock-download-txt>Download TXT scorecard</button>
         <button type="button" class="btn sm ghost" data-mock-print>Print scorecard</button>
         <a class="btn sm ghost" href="#mock-exam?view=setup">← Mock exam hall</a>
       </div>

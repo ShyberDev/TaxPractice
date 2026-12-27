@@ -161,7 +161,7 @@ const smoke = [
   '#training?tab=gstret', '#training?tab=gst2', '#training?tab=tds', '#training?tab=26as',
   '#training?tab=fastds', '#training?tab=pfesi', '#path', '#training?tab=learn',
   '#training?tab=learn&view=glossary', '#training?tab=learn&topic=itr-1', '#training?tab=quiz',
-  '#training?tab=quiz&paper=salaried-20', '#training?tab=quiz&view=faq', '#training?tab=labs',
+  '#training?tab=quiz&paper=salaried-20', '#training?tab=quiz&view=mistakes', '#training?tab=quiz&view=faq', '#training?tab=labs',
   '#practice-data', '#sample-documents', '#right-to-know', '#support', '#welcome', '#mock-exam', '#classroom',
 ];
 for (const hash of smoke) {
@@ -1085,6 +1085,220 @@ await page.keyboard.press('Escape');
 await sleep(200);
 check((await page.locator('.modal').count()) === 0, 'Escape closes the data modal');
 check(await page.evaluate(() => document.activeElement?.id === 'dataBtn'), 'focus returns to the modal opener after close');
+
+// 23. Mistake review & revision: collect wrong answers, weak-topic filter,
+// inline retries, cleared event keys, mock misses, backup/restore and reset.
+await go('#practice-data');
+await click('[data-vault-reset-all]');
+await page.waitForSelector('.modal [data-ok]', { timeout: 4000 });
+await page.locator('.modal [data-backup-first]').uncheck();
+await click('.modal [data-ok]');
+await page.waitForFunction(() => location.hash === '#dashboard', null, { timeout: 8000 });
+await sleep(450);
+const cleanRevisionState = await readState();
+check(cleanRevisionState.revision && Object.keys(cleanRevisionState.revision.cleared || {}).length === 0, 'reset all starts revision with an empty cleared map');
+check(Object.keys(cleanRevisionState.quiz.answered).length === 0 && cleanRevisionState.mockExams.attempts.length === 0, 'reset all clears quiz answers and mock attempts behind revision');
+
+await go('#training?tab=quiz&view=mistakes');
+check((await page.locator('.sub-tabs .sub-tab').count()) === 3, 'question bank offers three sub-tabs including Mistakes');
+check(/Mistakes\s*0/.test(await page.locator('.sub-tab.active').innerText()), 'Mistakes sub-tab is active with a zero count');
+check(await page.locator('[data-rev-empty="none"]').isVisible(), 'revision view shows an empty state before any mistakes');
+check((await page.locator('[data-rev-empty="none"] a[href="#training?tab=quiz"]').count()) === 1 && (await page.locator('[data-rev-empty="none"] a[href="#mock-exam"]').count()) === 1, 'empty revision view links to the Question Bank and mock exams');
+check((await page.locator('[data-rev-stat="open"]').innerText()).trim() === '0' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '0', 'revision summary starts at zero open and zero resolved');
+await assertBanner('revision empty');
+await collectBadLinks('revision empty');
+await go('#training?tab=quiz');
+check((await page.locator('[data-revise-mistakes]').count()) === 0, 'question bank hides the revise link when there are no mistakes');
+
+// Three quiz mistakes across three weak topics, including a numeric question.
+await go('#training?tab=quiz&cat=Accounting');
+await click('[data-qcard="acc-equation"] [data-opt="0"]');
+check(/Incorrect/.test(await page.locator('[data-qcard="acc-equation"]').innerText()), 'wrong Question Bank MCQ answer is recorded as incorrect');
+await go('#training?tab=quiz&paper=individual-practical-20');
+const revisionNumPractice = page.locator('[data-qcard="tut-individual-practical-20-03"]');
+await revisionNumPractice.locator('[data-num-input]').fill('125000');
+await revisionNumPractice.locator('[data-num-check]').click();
+await sleep(220);
+check(/Incorrect/.test(await revisionNumPractice.innerText()), 'wrong Question Bank numeric answer is recorded as incorrect');
+await go('#training?tab=quiz&cat=GST');
+await click('[data-qcard="gst-3b-due"] [data-opt="0"]');
+await sleep(150);
+const beforeRevision = await readState();
+check(Object.keys(beforeRevision.quiz.answered).length === 3, 'three quiz mistakes are saved in the original quiz answers');
+check(Object.keys(beforeRevision.revision.cleared).length === 0, 'new quiz mistakes start unresolved');
+check(beforeRevision.gamification.xp === 0, 'wrong quiz answers award no XP');
+const reviseLink = page.locator('[data-revise-mistakes]');
+check((await reviseLink.count()) === 1 && /Revise 3 mistakes →/.test(await reviseLink.innerText()), 'Question Bank score panel offers Revise 3 mistakes');
+check((await reviseLink.getAttribute('href')) === '#training?tab=quiz&view=mistakes', 'revise link targets the Mistakes sub-tab');
+check((await page.locator('[data-mistakes-count]').innerText()).trim() === '3', 'Mistakes sub-tab shows the open mistake count');
+await click('[data-revise-mistakes]');
+await page.waitForSelector('[data-rev-card]', { timeout: 5000 });
+await sleep(150);
+
+check((await page.locator('[data-rev-card]').count()) === 3, 'revision queue lists all three quiz mistakes');
+check((await page.locator('[data-rev-card] [data-rev-source="quiz"]').count()) === 3 && (await page.locator('[data-rev-card] [data-rev-source="mock"]').count()) === 0, 'quiz mistakes show Question Bank source badges');
+const accHead = await page.locator('[data-rev-card="acc-equation"] .quiz-qhead').innerText();
+check(/Accounting/.test(accHead) && /Easy/.test(accHead), 'revision cards show category and difficulty');
+check((await page.locator('[data-rev-card="acc-equation"] [data-rev-opt]').count()) === 4, 'MCQ revision card offers inline options');
+check((await page.locator('[data-rev-card="tut-individual-practical-20-03"] [data-rev-num-input]').count()) === 1 && (await page.locator('[data-rev-card="tut-individual-practical-20-03"] [data-rev-num-check]').count()) === 1, 'numeric revision card offers inline numeric answering');
+check((await page.locator('[data-rev-stat="open"]').innerText()).trim() === '3' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '0', 'revision summary shows three open mistakes');
+const revisionChipTexts = await page.locator('.revision-topics .chip').allInnerTexts();
+check(revisionChipTexts.length === 4 && revisionChipTexts.some((t) => /Accounting\s*1/.test(t)) && revisionChipTexts.some((t) => /GST\s*1/.test(t)) && revisionChipTexts.some((t) => /Income Tax\s*1/.test(t)) && revisionChipTexts.some((t) => /All\s*3/.test(t)), 'weak-topic chips count open mistakes per topic');
+check((await page.locator('.revision-topics').getAttribute('aria-label')) === 'Filter mistakes by weak topic', 'weak-topic chips are labelled as a filter group');
+await auditA11y('a11y revision populated');
+await page.setViewportSize({ width: 390, height: 844 });
+await sleep(150);
+await noOverflow('mobile revision populated');
+await auditA11y('a11y mobile revision populated');
+await page.setViewportSize({ width: 1440, height: 900 });
+await sleep(150);
+
+// Topic filter, wrong retry, Try again, then resolving Accounting.
+await click('[data-rev-topic="Accounting"]');
+await page.waitForFunction(() => /view=mistakes&topic=Accounting/.test(location.hash), null, { timeout: 5000 });
+await sleep(200);
+check((await page.locator('[data-rev-card]').count()) === 1 && (await page.locator('[data-rev-card="acc-equation"]').count()) === 1, 'clicking a weak-topic chip filters the queue');
+check((await page.locator('[data-rev-topic="Accounting"]').getAttribute('class') || '').includes('active'), 'active topic chip reflects the current filter');
+const accRevisionCard = page.locator('[data-rev-card="acc-equation"]');
+await accRevisionCard.locator('[data-rev-opt="0"]').click();
+await sleep(220);
+const wrongFeedback = await accRevisionCard.locator('[data-rev-feedback]').innerText();
+check(/Not quite/.test(wrongFeedback) && /Correct answer: B\. Assets = Liabilities \+ Capital/.test(wrongFeedback), 'wrong revision attempt shows the correct answer');
+check(/Assets = Liabilities \+ Capital \(equity\)/.test(wrongFeedback) && (await accRevisionCard.locator('[data-rev-feedback] a[href="#training?tab=learn&topic=accounting-basics"]').count()) === 1, 'wrong revision attempt shows the explanation and guide link');
+check((await accRevisionCard.locator('[data-rev-retry]').count()) === 1 && (await accRevisionCard.getAttribute('data-rev-result')) === 'wrong', 'wrong revision attempt offers Try again');
+const afterWrongRevision = await readState();
+check((await page.locator('[data-rev-stat="open"]').innerText()).trim() === '3' && Object.keys(afterWrongRevision.revision.cleared).length === 0, 'wrong revision attempt does not resolve or persist anything');
+check(JSON.stringify(afterWrongRevision.quiz.answered) === JSON.stringify(beforeRevision.quiz.answered) && afterWrongRevision.gamification.xp === beforeRevision.gamification.xp, 'wrong revision attempt leaves original quiz answers and XP unchanged');
+await accRevisionCard.locator('[data-rev-retry]').click();
+await sleep(180);
+check((await accRevisionCard.locator('[data-rev-opt]').count()) === 4 && (await accRevisionCard.locator('[data-rev-feedback]').innerText()).trim() === '' && (await accRevisionCard.getAttribute('data-rev-result')) === 'open', 'Try again resets the card for a fresh attempt');
+await accRevisionCard.locator('[data-rev-opt="1"]').click();
+await sleep(280);
+check((await accRevisionCard.getAttribute('data-rev-resolved')) === 'true' && /marked as resolved in revision/.test(await accRevisionCard.locator('[data-rev-feedback]').innerText()), 'correct revision attempt marks the mistake resolved');
+check((await accRevisionCard.locator('[data-rev-feedback] a[href="#training?tab=learn&topic=accounting-basics"]').count()) === 1, 'resolved revision card links to its guide');
+check((await page.locator('[data-rev-stat="open"]').innerText()).trim() === '2' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '1', 'resolving a mistake updates open and resolved summary counts');
+check((await page.locator('[data-mistakes-count]').innerText()).trim() === '2', 'resolving a mistake updates the Mistakes tab count');
+check((await page.locator('[data-rev-topic="Accounting"]').count()) === 0 && (await page.locator('.revision-topics .chip').count()) === 3, 'weak-topic chips update after resolving a topic');
+check((await page.locator('[data-rev-resolved] [data-rev-resolved-item]').count()) === 1, 'resolved section lists the revised question');
+const afterFirstResolve = await readState();
+check(Object.keys(afterFirstResolve.revision).join(',') === 'cleared' && Object.keys(afterFirstResolve.revision.cleared).join(',') === 'acc-equation' && /^quiz:/.test(afterFirstResolve.revision.cleared['acc-equation']), 'revision persists only the cleared event key');
+check(JSON.stringify(afterFirstResolve.quiz.answered) === JSON.stringify(beforeRevision.quiz.answered) && afterFirstResolve.gamification.xp === beforeRevision.gamification.xp, 'revising keeps original quiz answers, accuracy and XP unchanged');
+
+// Reload on a resolved topic to exercise the filter empty state, then clear numeric and GST.
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.content', { timeout: 8000 });
+await sleep(200);
+check(await page.locator('[data-rev-empty="filter"]').isVisible(), 'filter empty state appears when a topic has no open mistakes');
+const filterEmptyCopy = await page.locator('[data-rev-empty="filter"]').innerText();
+check(/No open mistakes in Accounting right now/.test(filterEmptyCopy) && /2 open mistakes remain in other topics/.test(filterEmptyCopy), 'filter empty state explains other open topics');
+await click('[data-rev-empty="filter"] a[href="#training?tab=quiz&view=mistakes"]');
+await page.waitForFunction(() => !/topic=/.test(location.hash), null, { timeout: 5000 });
+await sleep(220);
+check((await page.locator('[data-rev-card]').count()) === 2, 'Show all mistakes returns to the full revision queue');
+
+const numericRevisionCard = page.locator('[data-rev-card="tut-individual-practical-20-03"]');
+await numericRevisionCard.locator('[data-rev-num-input]').fill('125000');
+await numericRevisionCard.locator('[data-rev-num-check]').click();
+await sleep(220);
+const numericWrongFeedback = await numericRevisionCard.locator('[data-rev-feedback]').innerText();
+check(/Not quite/.test(numericWrongFeedback) && /Your answer: ₹1,25,000/.test(numericWrongFeedback) && /Correct answer: ₹74,100/.test(numericWrongFeedback), 'wrong numeric revision attempt shows formatted answers');
+check((await numericRevisionCard.locator('[data-rev-retry]').count()) === 1, 'wrong numeric revision attempt offers Try again');
+await numericRevisionCard.locator('[data-rev-retry]').click();
+await sleep(180);
+await numericRevisionCard.locator('[data-rev-num-input]').fill('74100.5');
+await numericRevisionCard.locator('[data-rev-num-input]').press('Enter');
+await sleep(280);
+check((await numericRevisionCard.getAttribute('data-rev-resolved')) === 'true' && /marked as resolved in revision/.test(await numericRevisionCard.locator('[data-rev-feedback]').innerText()), 'numeric answer within tolerance resolves the mistake via Enter');
+check((await page.locator('[data-rev-stat="open"]').innerText()).trim() === '1' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '2', 'numeric resolution updates summary counts');
+const afterNumericResolve = await readState();
+check(Object.keys(afterNumericResolve.revision.cleared).length === 2 && /^quiz:/.test(afterNumericResolve.revision.cleared['tut-individual-practical-20-03']), 'numeric resolution adds its cleared event key');
+check(JSON.stringify(afterNumericResolve.quiz.answered) === JSON.stringify(beforeRevision.quiz.answered) && afterNumericResolve.gamification.xp === beforeRevision.gamification.xp, 'numeric revision keeps original numeric answer and XP');
+
+const gstRevisionCard = page.locator('[data-rev-card="gst-3b-due"]');
+await gstRevisionCard.locator('[data-rev-opt="2"]').click();
+await sleep(280);
+check((await gstRevisionCard.getAttribute('data-rev-resolved')) === 'true', 'final quiz mistake resolves in revision');
+check((await page.locator('[data-rev-stat="open"]').innerText()).trim() === '0' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '3', 'resolving all mistakes zeros the open count');
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.content', { timeout: 8000 });
+await sleep(280);
+check(await page.locator('[data-rev-empty="caught-up"]').isVisible(), 'all caught up empty state appears once every mistake is resolved');
+check(/All caught up/.test(await page.locator('[data-rev-empty="caught-up"]').innerText()) && /resolved all 3 collected mistakes/.test(await page.locator('[data-rev-empty="caught-up"]').innerText()), 'caught-up state explains resolved mistakes');
+check((await page.locator('[data-rev-resolved] [data-rev-resolved-item]').count()) === 3 && (await page.locator('[data-rev-card]').count()) === 0, 'resolved questions stay listed while the queue is empty');
+const allResolved = await readState();
+check(Object.keys(allResolved.revision.cleared).length === 3 && Object.keys(allResolved.quiz.answered).length === 3, 'all three clears persist alongside the original quiz answers');
+check(JSON.stringify(allResolved.quiz.answered) === JSON.stringify(beforeRevision.quiz.answered), 'all original quiz answers stay unchanged after revision');
+
+// Mock exam misses are labelled distinctly, combine with a quiz source, and
+// a fresh mock miss reopens a question that was already resolved in revision.
+await go('#mock-exam');
+await click('[data-start-mock="accounting"]');
+await page.waitForSelector('[data-mock-run]', { timeout: 6000 });
+await sleep(220);
+await page.locator('[data-mock-q] [data-mock-opt]').first().click();
+await sleep(220);
+check(/1 answered/.test(await page.locator('[data-mock-progress]').innerText()), 'mock mistake flow answers one question');
+await click('[data-mock-submit]');
+await page.waitForSelector('.modal [data-ok]', { timeout: 4000 });
+await click('.modal [data-ok]');
+await page.waitForSelector('[data-mock-attempt-review]', { timeout: 8000 });
+await sleep(280);
+check(/0 \/ 4/.test(await page.locator('[data-mock-score]').innerText()), 'wrong plus unanswered mock answers score zero');
+const mockReviseLink = page.locator('[data-mock-revise]');
+check((await mockReviseLink.count()) === 1 && /Revise these mistakes →/.test(await mockReviseLink.innerText()) && (await mockReviseLink.getAttribute('href')) === '#training?tab=quiz&view=mistakes', 'mock review scorecard offers Revise these mistakes');
+await click('[data-mock-revise]');
+await page.waitForSelector('[data-rev-card]', { timeout: 5000 });
+await sleep(200);
+check((await page.locator('[data-rev-card]').count()) === 4, 'mock misses add four revision cards');
+check((await page.locator('[data-rev-stat="open"]').innerText()).trim() === '4' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '2', 'mock misses update revision open and resolved counts');
+check((await page.locator('[data-rev-card] [data-rev-source="mock"]').count()) === 4 && (await page.locator('[data-rev-card] [data-rev-source="quiz"]').count()) === 1, 'mock and quiz sources are labelled on derived mistakes');
+const combinedRevisionCard = page.locator('[data-rev-card="acc-equation"]');
+check((await combinedRevisionCard.locator('[data-rev-source="quiz"]').count()) === 1 && (await combinedRevisionCard.locator('[data-rev-source="mock"]').count()) === 1, 'a question wrong in quiz and mock is one combined card');
+const reopenedKey = await combinedRevisionCard.getAttribute('data-rev-key');
+check(reopenedKey !== allResolved.revision.cleared['acc-equation'] && /mock:/.test(reopenedKey), 'a new mock miss reopens the resolved question with a fresh event key');
+check((await page.locator('[data-rev-resolved] [data-rev-resolved-item="acc-equation"]').count()) === 0, 'reopened question leaves the resolved list');
+const mockSourceTexts = await page.locator('[data-rev-card] [data-rev-source="mock"]').allInnerTexts();
+check(mockSourceTexts.filter((t) => /Mock exam · wrong/.test(t)).length === 1 && mockSourceTexts.filter((t) => /Mock exam · unanswered/.test(t)).length === 3, 'mock misses are labelled distinctly as wrong or unanswered');
+check((await page.locator('.revision-topics .chip').count()) === 2 && /Accounting\s*4/.test(await page.locator('.revision-topics .chip').last().innerText()), 'mock misses collect under their weak topic');
+const afterMockRevision = await readState();
+check(Object.keys(afterMockRevision.quiz.answered).length === 3 && afterMockRevision.gamification.xp === 0 && afterMockRevision.mockExams.attempts.length === 1, 'mock misses add no XP or quiz answers and keep one attempt');
+
+// Backup includes revision clears; reset clears them; restore brings them back.
+await go('#practice-data');
+const [revisionBackupDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-vault-download-backup]').click(),
+]);
+const revisionBackupText = fs.readFileSync(await revisionBackupDownload.path(), 'utf8');
+const revisionBackup = JSON.parse(revisionBackupText);
+check(revisionBackup.revision && Object.keys(revisionBackup.revision.cleared || {}).length === 3, 'downloaded backup includes revision clears');
+check(['acc-equation', 'gst-3b-due', 'tut-individual-practical-20-03'].every((id) => typeof revisionBackup.revision.cleared[id] === 'string' && revisionBackup.revision.cleared[id].length > 0), 'backup stores cleared event keys for revised questions');
+await sleep(300);
+await click('[data-vault-reset-all]');
+await page.waitForSelector('.modal [data-ok]', { timeout: 4000 });
+await page.locator('.modal [data-backup-first]').uncheck();
+await click('.modal [data-ok]');
+await page.waitForFunction(() => location.hash === '#dashboard', null, { timeout: 8000 });
+await sleep(450);
+const afterRevisionReset = await readState();
+check(afterRevisionReset.revision && Object.keys(afterRevisionReset.revision.cleared || {}).length === 0, 'reset all clears revision history');
+check(Object.keys(afterRevisionReset.quiz.answered).length === 0 && afterRevisionReset.mockExams.attempts.length === 0, 'reset all clears quiz answers and mock attempts behind the mistakes');
+await go('#practice-data');
+await page.fill('#vault-backup-text', revisionBackupText);
+await click('#vault-import-backup');
+await page.waitForSelector('.modal [data-confirm-restore]', { timeout: 5000 });
+check(/Restore backup — preview/.test(await page.locator('.modal').innerText()) && /Backup format/.test(await page.locator('.modal').innerText()), 'restore preview summarises the backup before replacing data');
+await page.locator('.modal [data-backup-first]').uncheck();
+await click('.modal [data-confirm-restore]');
+await page.waitForFunction(() => !document.querySelector('.modal'), null, { timeout: 5000 });
+await sleep(350);
+const restoredRevisionState = await readState();
+check(restoredRevisionState.revision && Object.keys(restoredRevisionState.revision.cleared).length === 3, 'restore brings back revision clears');
+check(['acc-equation', 'gst-3b-due', 'tut-individual-practical-20-03'].every((id) => restoredRevisionState.revision.cleared[id] === revisionBackup.revision.cleared[id]), 'restored revision event keys match the backup');
+check(Object.keys(restoredRevisionState.quiz.answered).length === 3 && restoredRevisionState.mockExams.attempts.length === 1, 'restore brings back quiz answers and mock attempt history');
+await go('#training?tab=quiz&view=mistakes');
+check((await page.locator('[data-rev-card]').count()) === 4 && (await page.locator('[data-rev-stat="open"]').innerText()).trim() === '4' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '2', 'restored mistakes derive the same open and resolved counts');
+check((await page.locator('[data-rev-source="mock"]').count()) === 4, 'restored mock mistakes keep their source badges');
 
 // Final error check and summary.
 check(errors.length === 0, `no console/page errors during the run (${errors.slice(0, 5).join(' | ')})`);

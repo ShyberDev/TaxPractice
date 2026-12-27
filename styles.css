@@ -2067,3 +2067,43 @@ tbody tr:hover td { background: #fafdfc; }
 /* Inline helper links and scorecard contrast on light cards */
 .kv a, .v a { text-decoration: underline; font-weight: 600; }
 .mock-result-card .score-big span { color: var(--muted); }
+
+/* Mistake review & revision */
+.quiz-revise-row { margin-top: 8px; }
+.quiz-revise-link { display: inline-flex; align-items: center; min-height: 32px; color: #ffe4a3; font-size: 12.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.quiz-revise-link:hover { color: #fff; }
+.revision-score .revision-stat-row { display: flex; gap: 18px; flex-wrap: wrap; }
+.revision-stat { display: flex; flex-direction: column; gap: 2px; min-width: 88px; }
+.revision-stat b { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+.revision-summary-note { margin-top: 8px; }
+.revision-topics { margin: 0 0 12px; }
+.chip-n { display: inline-block; min-width: 18px; text-align: center; border-radius: 999px; padding: 0 6px; font-size: 11px; font-weight: 800; line-height: 1.5; background: rgba(7, 77, 63, .1); }
+.chip.active .chip-n { background: rgba(0, 0, 0, .22); }
+.revision-resolved { margin-bottom: 14px; }
+.revision-resolved summary { cursor: pointer; font-weight: 700; font-size: 14px; line-height: 1.5; }
+.revision-resolved summary .badge { margin-left: 4px; }
+.revision-resolved > p { margin: 8px 0 0; }
+.revision-resolved-list { display: grid; gap: 9px; margin-top: 10px; }
+.revision-resolved-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.revision-resolved-main { flex: 1 1 260px; min-width: 0; }
+.revision-resolved-main b { display: block; margin: 5px 0 3px; font-size: 13px; line-height: 1.45; }
+.revision-queue-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 15px 0 10px; }
+.revision-queue-head h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 17px; }
+.revision-queue-head > .small { max-width: 46ch; line-height: 1.45; }
+.revision-list { display: grid; gap: 12px; }
+.revision-card { margin: 0 !important; border-left: 4px solid var(--amber); transition: border-color .16s ease, background .16s ease; }
+.revision-card[data-rev-result="wrong"] { border-left-color: var(--red); }
+.revision-card[data-rev-result="correct"], .revision-card.is-resolved { border-left-color: var(--ok); background: linear-gradient(135deg, #fff, var(--ok-soft, #e6f6ee)); }
+.revision-card .quiz-q { margin-bottom: 10px; }
+.revision-card .quiz-num-row input { max-width: 100%; }
+.revision-card .quiz-num-row .btn[disabled] { opacity: .55; }
+.revision-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.revision-links .small { color: inherit; }
+.revision-empty { margin-top: 4px; }
+.revision-empty-actions { justify-content: center; margin-top: 12px; }
+.revision-hint-error { color: var(--red); }
+@media (max-width: 560px) {
+  .revision-stat b { font-size: 23px; }
+  .revision-resolved-row .btn { flex: 1 1 auto; justify-content: center; }
+  .revision-queue-head { align-items: flex-start; flex-direction: column; }
+}

@@ -428,7 +428,7 @@ export function paperProgress(paperId, answered = {}) {
 
 // Records an answer in the store-shaped map and returns the new entry.
 // Answering the same question again keeps the latest choice.
-export function recordAnswer(answered, q, chosen, atISO = new Date().toISOString().slice(0, 10)) {
+export function recordAnswer(answered, q, chosen, atISO = new Date().toISOString()) {
   const map = answered && typeof answered === 'object' ? answered : {};
   if (!q || !isValidAnswer(q, chosen)) return null;
   const value = q.type === 'number' ? toNumber(chosen) : Number(chosen);

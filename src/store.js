@@ -2,6 +2,7 @@ import { todayISO } from './calc.js';
 import { buildScenario, scenarioById } from './scenarios.js';
 import { emptyGamification, normalizeGamification, syncGamification } from './gamification.js';
 import { normalizeMockExams } from './training/mock-data.js';
+import { normalizeRevision } from './training/revision-data.js';
 import { normalizeClassroom } from './classroom-data.js';
 
 const KEY = 'taxpractice.state.v1';
@@ -90,6 +91,7 @@ export function defaultState(userId = DEMO_USER, name = DEMO_NAME) {
     setup: { ...EMPTY_SETUP },
     company: freshCompanyFor(userId, name),
     quiz: { answered: {}, sessions: [] },
+    revision: { cleared: {} },
     learn: { learned: {}, checks: {}, lastTopic: '' },
     labs: { attempts: {} },
     mockExams: { active: null, attempts: [] },
@@ -137,6 +139,7 @@ function mergeDefaults(base, saved) {
   out.setup = normalizeSetup(saved.setup);
   out.company = { ...base.company, ...plainObject(saved.company) };
   out.quiz = { ...base.quiz, ...plainObject(saved.quiz), answered: { ...plainObject(saved.quiz?.answered) }, sessions: Array.isArray(saved.quiz?.sessions) ? saved.quiz.sessions : [] };
+  out.revision = normalizeRevision(saved.revision);
   out.learn = { ...base.learn, ...plainObject(saved.learn), learned: { ...plainObject(saved.learn?.learned) }, checks: { ...plainObject(saved.learn?.checks) } };
   out.labs = normalizeLabs(saved.labs);
   out.mockExams = normalizeMockExams(saved.mockExams);
