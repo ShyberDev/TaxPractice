@@ -1191,12 +1191,12 @@ h2 { font-size: 20px; letter-spacing: -.025em; }
 }
 .lab-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--lab), var(--lab-soft)); }
 .lab-card:hover { transform: translateY(-3px); border-color: var(--lab); box-shadow: 0 18px 42px rgba(15, 23, 42, .10); }
-.lab-card.tone-azure { --lab: #0284c7; --lab-soft: #bae6fd; }
-.lab-card.tone-plum { --lab: #9333ea; --lab-soft: #e9d5ff; }
-.lab-card.tone-emerald { --lab: #059669; --lab-soft: #a7f3d0; }
-.lab-card.tone-indigo { --lab: #4f46e5; --lab-soft: #c7d2fe; }
-.lab-card.tone-teal { --lab: #0d9488; --lab-soft: #99f6e4; }
-.lab-card.tone-amber { --lab: #d97706; --lab-soft: #fde68a; }
+.lab-card.tone-azure { --lab: #0284c7; --lab-soft: #bae6fd; --lab-ink: #075985; }
+.lab-card.tone-plum { --lab: #9333ea; --lab-soft: #e9d5ff; --lab-ink: #6b21a8; }
+.lab-card.tone-emerald { --lab: #059669; --lab-soft: #a7f3d0; --lab-ink: #065f46; }
+.lab-card.tone-indigo { --lab: #4f46e5; --lab-soft: #c7d2fe; --lab-ink: #3730a3; }
+.lab-card.tone-teal { --lab: #0d9488; --lab-soft: #99f6e4; --lab-ink: #115e59; }
+.lab-card.tone-amber { --lab: #d97706; --lab-soft: #fde68a; --lab-ink: #78350f; }
 .lab-card-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .lab-card-top .badge { margin-left: auto; }
 .lab-mono { width: 34px; height: 34px; border-radius: 11px; display: inline-grid; place-items: center; background: var(--lab-soft); color: #0f172a; font-size: 10px; font-weight: 850; letter-spacing: .04em; }
@@ -1211,8 +1211,8 @@ h2 { font-size: 20px; letter-spacing: -.025em; }
 .lab-card .meter { height: 4px; background: #edf1f6; }
 .lab-card .meter > span { background: var(--lab); }
 .lab-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
-.lab-xp { font-size: 10.5px; font-weight: 700; color: var(--lab); background: color-mix(in srgb, var(--lab-soft) 55%, #fff); border-radius: 999px; padding: 3px 8px; }
-.lab-open { font-size: 12px; font-weight: 750; color: var(--lab); white-space: nowrap; }
+.lab-xp { font-size: 10.5px; font-weight: 700; color: var(--lab-ink, #065f46); background: color-mix(in srgb, var(--lab-soft) 55%, #fff); border-radius: 999px; padding: 3px 8px; }
+.lab-open { font-size: 12px; font-weight: 750; color: var(--lab-ink, #065f46); white-space: nowrap; }
 .lab-card:hover .lab-open { text-decoration: underline; }
 
 /* Scenario cards carry their own theme accent */
