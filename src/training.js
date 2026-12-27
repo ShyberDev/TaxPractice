@@ -12,6 +12,7 @@ import { learnPage } from './training/learn.js';
 import { quizPage } from './training/quiz.js';
 import { labsPage } from './training/labs.js';
 import { LEARN_TOPICS, FAQ_ITEMS } from './training/learn-data.js';
+import { LABS } from './training/tutor/labs/catalog.js';
 import { QUIZ_QUESTIONS } from './training/quiz-data.js';
 import { computeProgress } from './progress.js';
 import { pathCalloutHtml, trackProgressHtml } from './training/path.js';
@@ -115,7 +116,7 @@ function homePage(params) {
       <div class="card cta-card">
         <div class="topic-top"><span class="topic-ico" aria-hidden="true">P</span><span class="badge">Practice</span></div>
         <h3 style="margin:6px 0 4px">Practice Labs &amp; portals</h3>
-        <p class="small muted" style="margin:0">18 hands-on labs: ITR-1 and house property cases, deductions, capital gains, GST workbook and exam problems, TDS and compliance calculators, simulators, Tally and bank vouchers and final accounts. Open the practice portals and the ITR Utility from here.</p>
+        <p class="small muted" style="margin:0">${LABS.length} hands-on labs: ITR-1 and house property cases, deductions, capital gains, GST workbook and exam problems, TDS and compliance calculators, simulators, GST invoice accounting, depreciation and adjustments, Tally and bank vouchers and final accounts. Open the practice portals and the ITR Utility from here.</p>
         <div class="toolbar"><a class="btn sm" href="#training?tab=labs">Open Practice Labs</a><a class="btn sm ghost" href="#it-portal">Income Tax portal</a><a class="btn sm ghost" href="#itr-utility">ITR Utility</a><a class="btn sm ghost" href="#gst-portal">GST portal</a></div>
       </div>
     </div>

@@ -1,0 +1,78 @@
+name: Add a real-world case or correction
+description: Suggest an anonymised study case, a correction to a guide or a legal term for Right to Know.
+title: "[Case] "
+labels:
+  - content
+  - help-and-support
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **TRAINING ONLY.** Do not include real client names, PAN, Aadhaar, bank details, private documents or contact details. Use fictional names, dummy IDs and anonymised facts. Verify the current Act, Rules and notifications before relying on any answer.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Contribution type
+      options:
+        - Real-world case to add
+        - Correction to a guide or lab
+        - New legal term
+        - Suggestion or improvement
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Subject area
+      options:
+        - GST and returns
+        - Income Tax
+        - TDS / TCS
+        - PF / ESI and payroll
+        - MSME
+        - Private limited company
+        - Accounting
+        - Right to Know case
+        - Sample documents
+        - Website feature or design
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: subject
+    attributes:
+      label: Short subject
+      placeholder: e.g. Wrong GSTIN reported in GSTR-1
+    validations:
+      required: true
+  - type: textarea
+    id: situation
+    attributes:
+      label: What happened or what needs correcting?
+      description: Describe the anonymised facts and any dummy document numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How it was solved or what you expect
+      description: Add the steps taken, current position or the correction you propose.
+  - type: input
+    id: tags
+    attributes:
+      label: Legal terms or keywords
+      placeholder: e.g. GSTR-2B, ITC reversal, section 16
+  - type: input
+    id: ticket
+    attributes:
+      label: Help & Support ticket number (optional)
+      placeholder: e.g. TK-0012
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have removed personal, client and contact details and used dummy IDs only.
+          required: true
+        - label: I understand this is a training-only practice platform, not legal or filing advice.
+          required: true

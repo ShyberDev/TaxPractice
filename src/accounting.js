@@ -10,6 +10,7 @@ import {
   confirmDialog, toast, formObject, numVal, printView,
 } from './ui.js';
 import { stateOptions } from './training/common.js';
+import { contentMetaHtml } from './content-meta.js';
 
 const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
 const today = () => todayISO();
@@ -1227,6 +1228,45 @@ function downloadSupportFile(name, text, mime = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+export const SUPPORT_BUNDLE_SCHEMA = 'taxpractice-help-bundle-v1';
+// One-file contribution bundle: instructions, ticket TXT files and the CSV
+// ready to upload to the GitHub help-and-support folder. Optional contact
+// details from the ticket form are deliberately left out.
+export function supportBundle(tickets, { student = '', exportedAt = new Date().toISOString() } = {}) {
+  const list = (Array.isArray(tickets) ? tickets : []).filter((t) => t && typeof t === 'object');
+  return JSON.stringify({
+    schema: SUPPORT_BUNDLE_SCHEMA,
+    exportedAt,
+    student: String(student || '').slice(0, 80),
+    note: 'TRAINING ONLY — contribution bundle for help-and-support. Do not include real client names, PAN, Aadhaar, bank details or private documents.',
+    instructions: [
+      'Each file in files[] matches the TXT format expected in the help-and-support folder.',
+      'Save each entry as help-and-support/<fileName> or paste its text into a new GitHub issue.',
+      'The csv field matches issues-log.csv and Excel-compatible column order.',
+      'Verify the current Act, Rules and notifications before acting on a real matter.',
+    ],
+    csv: ticketsCsv(list),
+    files: list.map((t) => ({ fileName: ticketFileName(t), text: ticketText(t) })),
+  }, null, 2);
+}
+
+function copySupportText(text, okMessage) {
+  const done = () => toast(okMessage);
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => toast('Could not copy automatically — select the TXT text and copy it'));
+    return;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch { toast('Could not copy automatically — select the TXT text and copy it'); }
+  ta.remove();
+}
+
 export function supportPage() {
   const student = currentStudent();
   const progress = computeProgress(state);
@@ -1246,7 +1286,8 @@ export function supportPage() {
   const defaults = supportDefaultsFor(SUPPORT_KINDS[0]);
   return {
     html: `<div class="page-head"><div><h1>Help &amp; Support</h1><p>Raise a ticket, add a real-world case or mistake for the learning library, and download the file to upload to the GitHub help-and-support folder.</p></div>
-      <div class="toolbar"><button class="btn" data-new-ticket>New Ticket</button><button class="btn ghost" data-dl-all-csv>Download all tickets (CSV)</button><button class="btn ghost" data-dl-progress>Download progress backup</button></div></div>
+      <div class="toolbar"><button class="btn" data-new-ticket>New Ticket</button><button class="btn ghost" data-dl-all-csv>Download all tickets (CSV)</button><button class="btn ghost" data-dl-bundle>Download contribution bundle (JSON)</button><button class="btn ghost" data-dl-progress>Download progress backup</button></div></div>
+      <p class="content-meta small muted" data-content-meta>${contentMetaHtml()}</p>
 
       <div class="inline-note">
         <b>How saving works:</b> tickets and progress save automatically in this browser for the signed-in student. This offline practice site cannot write to GitHub by itself. Download the TXT or CSV file, then upload it to the <span class="mono">help-and-support</span> folder in the TaxPractice GitHub repository. Use the CSV file to add issues and real-world cases to the shared sheet.
@@ -1273,7 +1314,7 @@ export function supportPage() {
             <li>The ticket gets a file name like <span class="mono">help-and-support/issue-TK-0001-gst-wrong-gstin.txt</span>. The TXT file downloads when you save.</li>
             <li>Upload that TXT file to the <span class="mono">help-and-support</span> folder in GitHub. For the shared Excel sheet, press <b>Download all tickets (CSV)</b> and upload the CSV.</li>
           </ol>
-          <div class="small muted">CSV files open in Excel. Use one row per issue or case so other students can collaborate and reuse the solution.</div>
+          <div class="small muted">CSV files open in Excel. Use one row per issue or case so other students can collaborate and reuse the solution. The contribution bundle packs the CSV and every ticket TXT into one JSON file, and each saved ticket can be copied to the clipboard for a GitHub issue.</div>
         </div>
       </div>
 
@@ -1324,6 +1365,13 @@ export function supportPage() {
         toast('CSV downloaded. Upload it to help-and-support in GitHub.');
       });
 
+      $('[data-dl-bundle]', root)?.addEventListener('click', () => {
+        if (!state.tickets.length) { toast('No tickets to bundle yet'); return; }
+        const name = `taxpractice-help-bundle-${today()}.json`;
+        downloadSupportFile(name, supportBundle([...state.tickets].reverse(), { student: currentStudent().name }), 'application/json');
+        toast('Contribution bundle downloaded. Upload or attach it to a GitHub issue.');
+      });
+
       $('[data-dl-progress]', root).addEventListener('click', () => {
         downloadSupportFile(`taxpractice-progress-${supportSlug(student.name)}-${today()}.json`, exportBackup(), 'application/json');
         toast('Progress backup downloaded');
@@ -1342,10 +1390,11 @@ export function supportPage() {
           body: `<div class="kv"><span class="k">Status</span><span class="v">${supportStatusBadge(t.status)}</span><span class="k">Type</span><span class="v">${esc(t.kind || 'Issue or mistake')}</span><span class="k">Category</span><span class="v">${esc(t.category)}</span><span class="k">Department</span><span class="v">${esc(t.department)}</span><span class="k">Priority</span><span class="v">${esc(t.priority)}</span><span class="k">Student</span><span class="v">${esc(t.student || currentStudent().name)}</span><span class="k">Suggested file</span><span class="v mono">help-and-support/${esc(ticketFileName(t))}</span>${t.tags ? `<span class="k">Tags</span><span class="v">${esc(t.tags)}</span>` : ''}</div>
             <div class="rtk-block"><h4>What happened / situation</h4><p>${esc(t.body).replace(/\n/g, '<br>')}</p></div>
             ${t.solution ? `<div class="rtk-block rtk-solved"><h4>How it was solved / expected</h4><p>${esc(t.solution).replace(/\n/g, '<br>')}</p></div>` : ''}`,
-          footer: `${t.status !== 'Closed' ? '<button class="btn ghost" data-close-ticket>Mark Closed</button>' : ''}<button class="btn ghost" data-dl-ticket-modal>Download TXT</button><button class="btn ghost" data-close-modal>Close</button>`,
+          footer: `${t.status !== 'Closed' ? '<button class="btn ghost" data-close-ticket>Mark Closed</button>' : ''}<button class="btn ghost" data-copy-ticket-modal>Copy TXT</button><button class="btn ghost" data-dl-ticket-modal>Download TXT</button><button class="btn ghost" data-close-modal>Close</button>`,
         });
         const m = $('.modal'); const closeBtn = $('[data-close-ticket]', m);
         closeBtn?.addEventListener('click', () => { t.status = 'Closed'; save(); closeModal(); refresh(); });
+        $('[data-copy-ticket-modal]', m)?.addEventListener('click', () => copySupportText(ticketText(t), `${t.no} TXT copied to clipboard`));
         $('[data-dl-ticket-modal]', m)?.addEventListener('click', () => downloadSupportFile(ticketFileName(t), ticketText(t), 'text/plain'));
         $$('[data-close-modal]', m).forEach((x) => x.addEventListener('click', closeModal));
       }));

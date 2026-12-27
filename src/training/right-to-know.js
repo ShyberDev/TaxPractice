@@ -6,6 +6,7 @@
 
 import { esc, $, $$ } from '../ui.js';
 import { TRAINING_BANNER } from './common.js';
+import { contentMetaHtml } from '../content-meta.js';
 
 export const CASE_CATEGORIES = ['GST', 'Income Tax', 'TDS', 'MSME', 'Company'];
 
@@ -707,6 +708,7 @@ export function rightToKnowPage() {
       </div>
       <div class="toolbar"><a class="btn sm ghost" href="#practice-data">← Practice Data</a><a class="btn sm ghost" href="#sample-documents">Sample Documents</a></div>
     </div>
+    <p class="content-meta small muted" data-content-meta>${contentMetaHtml()}</p>
 
     <div class="inline-note warn-note" style="margin-bottom:14px">
       These are common patterns written as study cases. Personal names are omitted and amounts are illustrative. Rules and figures are learning notes only — always verify the current Act, Rules and official notifications before acting on a real matter.

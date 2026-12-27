@@ -1,0 +1,153 @@
+// TaxPractice service worker: precaches the static app shell, all source
+// modules and local icons so the practice vault keeps working offline.
+// Paths are relative to this file so the same worker works at a domain root
+// and under the GitHub Pages project path. Bump CACHE_VERSION on releases.
+
+const CACHE_VERSION = 'v1';
+const CACHE_PREFIX = 'taxpractice-';
+const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
+const SCOPE_URL = new URL('./', self.location).href;
+
+const PRECACHE = [
+  './',
+  './index.html',
+  './styles.css',
+  './manifest.webmanifest',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './src/accounting.js',
+  './src/app.js',
+  './src/classroom.js',
+  './src/classroom-data.js',
+  './src/content-meta.js',
+  './src/approvals.js',
+  './src/backup-crypto.js',
+  './src/backup-info.js',
+  './src/backup.js',
+  './src/calc.js',
+  './src/gamification.js',
+  './src/progress.js',
+  './src/pwa.js',
+  './src/scenarios.js',
+  './src/store.js',
+  './src/training.js',
+  './src/training/common.js',
+  './src/training/fastds.js',
+  './src/training/form26as.js',
+  './src/training/gst-summary.js',
+  './src/training/gstportal.js',
+  './src/training/gstreg.js',
+  './src/training/gstreturns.js',
+  './src/training/itax.js',
+  './src/training/itr-calc.js',
+  './src/training/itr-samples.js',
+  './src/training/itr-schema.js',
+  './src/training/itr-utility.js',
+  './src/training/itrfile.js',
+  './src/training/lab-progress.js',
+  './src/training/labs.js',
+  './src/training/mock-data.js',
+  './src/training/mock-exam.js',
+  './src/training/learn-data.js',
+  './src/training/learn.js',
+  './src/training/learning.js',
+  './src/training/path.js',
+  './src/training/pfesi.js',
+  './src/training/portal.js',
+  './src/training/practice-data.js',
+  './src/training/quiz-data.js',
+  './src/training/quiz.js',
+  './src/training/right-to-know.js',
+  './src/training/sample-documents.js',
+  './src/training/sample-vault-data.js',
+  './src/training/tds.js',
+  './src/training/tutor/glossary.js',
+  './src/training/tutor/guides.js',
+  './src/training/tutor/labs/ais-lab.js',
+  './src/training/tutor/labs/bank-vouchers.js',
+  './src/training/tutor/labs/capital-gains-calculator.js',
+  './src/training/tutor/labs/capital-gains.js',
+  './src/training/tutor/labs/catalog.js',
+  './src/training/tutor/labs/compliance-checker.js',
+  './src/training/tutor/labs/deductions.js',
+  './src/training/tutor/labs/gst-exam-problems.js',
+  './src/training/tutor/labs/gst-practice-workbook.js',
+  './src/training/tutor/labs/gst-registration-drill.js',
+  './src/training/tutor/labs/house-property-calculator.js',
+  './src/training/tutor/labs/house-property.js',
+  './src/training/tutor/labs/itr-portal-registration.js',
+  './src/training/tutor/labs/itr1-cases.js',
+  './src/training/tutor/labs/painting-final-accounts.js',
+  './src/training/tutor/labs/gst-invoice-accounting.js',
+  './src/training/tutor/labs/depreciation-adjustments.js',
+  './src/training/tutor/labs/tally-vouchers.js',
+  './src/training/tutor/labs/tax-calculator.js',
+  './src/training/tutor/labs/tds-calculator.js',
+  './src/training/tutor/quiz.js',
+  './src/training/welcome.js',
+  './src/ui.js',
+];
+
+function absoluteUrl(path) {
+  return new URL(path, SCOPE_URL).href;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE.map(absoluteUrl)))
+      .then(() => {
+        // Let the first install take over open pages; updates wait for the
+        // user's "Reload to update" action (SKIP_WAITING message).
+        if (!self.registration.active) return self.skipWaiting();
+        return undefined;
+      }),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)),
+      ))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+async function cachedFallback(request) {
+  const direct = await caches.match(request, { ignoreSearch: true });
+  if (direct) return direct;
+  if (request.mode === 'navigate') {
+    const shell = await caches.match(absoluteUrl('./index.html'));
+    if (shell) return shell;
+    const root = await caches.match(absoluteUrl('./'));
+    if (root) return root;
+  }
+  return Response.error();
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  // Network-first keeps online visits fresh; cache acts as the offline copy.
+  const network = fetch(request).then(async (response) => {
+    if (response && response.ok) {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, response.clone());
+      } catch {
+        // Ignore cache write failures (for example quota limits).
+      }
+    }
+    return response;
+  });
+  event.respondWith(network.catch(() => cachedFallback(request)));
+});

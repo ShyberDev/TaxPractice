@@ -8,10 +8,54 @@ import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'http://127.0.0.1:4173/';
-const PLAYWRIGHT = process.env.PLAYWRIGHT_MODULE || '/home/shyam/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs';
-const CHROMIUM = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
 
-const { chromium } = await import(PLAYWRIGHT);
+// Resolve Playwright portably: explicit env override, project devDependency
+// (installed by `npm ci` in CI), or the cached local copy used on the original
+// development machine. Chromium uses CHROMIUM_PATH when provided or present,
+// otherwise Playwright's own downloaded browser (installed in CI).
+async function loadPlaywright() {
+  const tried = [];
+  for (const spec of [
+    process.env.PLAYWRIGHT_MODULE,
+    'playwright',
+    '/home/shyam/.npm/_npx/9833c18b2d85bc59/node_modules/playwright/index.mjs',
+  ].filter(Boolean)) {
+    try {
+      return await import(spec);
+    } catch (err) {
+      tried.push(`${spec} (${err.code || err.message})`);
+    }
+  }
+  throw new Error(`Playwright module not found. Run npm ci (tried: ${tried.join('; ')})`);
+}
+const { chromium } = await loadPlaywright();
+const SYSTEM_CHROMIUM = fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : '';
+const launchOpts = { headless: true, args: ['--no-sandbox'] };
+if (process.env.CHROMIUM_PATH) {
+  launchOpts.executablePath = process.env.CHROMIUM_PATH;
+} else {
+  let bundled = '';
+  try { bundled = chromium.executablePath(); } catch { /* no bundled browser */ }
+  if (bundled && fs.existsSync(bundled)) {
+    launchOpts.executablePath = bundled;
+  } else if (SYSTEM_CHROMIUM) {
+    launchOpts.executablePath = SYSTEM_CHROMIUM;
+  }
+}
+
+function loadAxeSource() {
+  for (const rel of [
+    '../node_modules/axe-core/axe.min.js',
+    '/home/shyam/untitled(workspace)/incometax,gst,tds,pf,esi and accounting and practice platform for students/node_modules/axe-core/axe.min.js',
+  ]) {
+    try {
+      const full = rel.startsWith('/') ? rel : fileURLToPath(new URL(rel, import.meta.url));
+      if (fs.existsSync(full)) return fs.readFileSync(full, 'utf8');
+    } catch { /* try next */ }
+  }
+  return '';
+}
+const AXE_SOURCE = loadAxeSource();
 
 let passed = 0;
 const failures = [];
@@ -38,9 +82,12 @@ process.on('exit', stopServer);
 
 if (!(await waitForServer())) { console.error('Server did not start on port 4173'); stopServer(); process.exit(1); }
 
-const browser = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: ['--no-sandbox'] });
+const browser = await chromium.launch(launchOpts);
 const errors = [];
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const context = await browser.newContext({
+  viewport: { width: 1440, height: 900 },
+  permissions: ['clipboard-read', 'clipboard-write'],
+});
 const page = await context.newPage();
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
@@ -49,7 +96,8 @@ const ROUTES = new Set([
   'dashboard', 'sales', 'invoice', 'purchases', 'expenses', 'money', 'pnl', 'balance', 'daybook',
   'journal', 'ledger', 'group', 'builder', 'bankstmt', 'catalog', 'salesReport', 'aging', 'procurement',
   'contacts', 'objects', 'tds', 'it-portal', 'gst-portal', 'training', 'itr-utility', 'welcome', 'path',
-  'practice-data', 'sample-documents', 'right-to-know', 'support', 'login', 'challans', 'notes', 'learning',
+  'practice-data', 'sample-documents', 'right-to-know', 'support', 'login', 'challans', 'notes', 'learning', 'mock-exam',
+  'classroom',
 ]);
 
 async function go(hash) {
@@ -72,6 +120,19 @@ async function noOverflow(label) {
   const res = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
   check(res.sw <= res.iw + 1, `${label}: no horizontal overflow (${res.sw} <= ${res.iw})`);
 }
+async function auditA11y(label) {
+  if (!AXE_SOURCE) { check(false, `${label}: axe-core not installed (run npm ci)`); return; }
+  await page.addScriptTag({ content: AXE_SOURCE });
+  const violations = await page.evaluate(async () => {
+    const res = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } });
+    return res.violations.map((v) => ({
+      id: v.id, impact: v.impact, count: v.nodes.length,
+      sample: v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')}: ${String(n.failureSummary || '').split('\n').slice(1, 2).join(' ')}`).join(' | '),
+    }));
+  });
+  const detail = violations.map((v) => `${v.id}(${v.count}) ${v.sample}`).join('; ');
+  check(violations.length === 0, `${label}: axe-core WCAG A/AA clean${detail ? ` — ${detail}` : ''}`);
+}
 async function collectBadLinks(label) {
   const links = await page.evaluate(() => Array.from(document.querySelectorAll('a[href]')).map((a) => a.getAttribute('href')));
   for (const href of links) {
@@ -84,6 +145,7 @@ async function collectBadLinks(label) {
 
 // 1. Login demo.
 await go('#login');
+await auditA11y('a11y login');
 await click('#demoBtn');
 await page.waitForSelector('#sidebar', { timeout: 8000 });
 await sleep(200);
@@ -100,7 +162,7 @@ const smoke = [
   '#training?tab=fastds', '#training?tab=pfesi', '#path', '#training?tab=learn',
   '#training?tab=learn&view=glossary', '#training?tab=learn&topic=itr-1', '#training?tab=quiz',
   '#training?tab=quiz&paper=salaried-20', '#training?tab=quiz&view=faq', '#training?tab=labs',
-  '#practice-data', '#sample-documents', '#right-to-know', '#support', '#welcome',
+  '#practice-data', '#sample-documents', '#right-to-know', '#support', '#welcome', '#mock-exam', '#classroom',
 ];
 for (const hash of smoke) {
   const before = errors.length;
@@ -108,7 +170,7 @@ for (const hash of smoke) {
   const t = await txt();
   check(t.length > 40, `${hash}: page rendered`);
   check(errors.length === before, `${hash}: no console/page errors (${errors.slice(before).join(' | ')})`);
-  if (/^#(learning|training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know)/.test(hash)) await assertBanner(hash);
+  if (/^#(learning|training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know|mock-exam)/.test(hash)) await assertBanner(hash);
   if (hash === '#learning') {
     check(/Learning command center|mastery path/i.test(t), '#learning: learning overview visible');
     check(/Daily missions/.test(t) && /Weekly missions/.test(t), '#learning: mission board visible');
@@ -119,10 +181,25 @@ for (const hash of smoke) {
 
 // 3. Mobile 390 px layout checks.
 await page.setViewportSize({ width: 390, height: 844 });
-for (const hash of ['#dashboard', '#learning', '#path', '#training?tab=labs', '#training?tab=learn', '#training?tab=quiz&paper=salaried-20', '#it-portal', '#itr-utility', '#gst-portal', '#training?tab=labs&lab=itr1-cases', '#training?tab=labs&lab=tds-calculator', '#sample-documents', '#right-to-know', '#support']) {
+for (const hash of ['#dashboard', '#learning', '#path', '#training?tab=labs', '#training?tab=learn', '#training?tab=quiz&paper=salaried-20', '#it-portal', '#itr-utility', '#gst-portal', '#training?tab=labs&lab=itr1-cases', '#training?tab=labs&lab=tds-calculator', '#sample-documents', '#right-to-know', '#support', '#mock-exam', '#classroom']) {
   await go(hash);
   await noOverflow(`mobile ${hash}`);
-  if (/^#(training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know)/.test(hash)) await assertBanner(`mobile ${hash}`);
+  if (/^#(training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know|mock-exam|classroom)/.test(hash)) await assertBanner(`mobile ${hash}`);
+}
+await page.setViewportSize({ width: 1440, height: 900 });
+await sleep(150);
+
+// 3b. Accessibility audit with axe-core (WCAG 2 A/AA) on key desktop and mobile screens.
+await go('#classroom');
+await auditA11y('a11y classroom empty');
+for (const hash of ['#dashboard', '#learning', '#path', '#training?tab=quiz', '#training?tab=labs', '#mock-exam', '#practice-data', '#sample-documents', '#right-to-know', '#support', '#it-portal', '#itr-utility', '#gst-portal']) {
+  await go(hash);
+  await auditA11y(`a11y desktop ${hash}`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+for (const hash of ['#dashboard', '#mock-exam', '#practice-data', '#learning']) {
+  await go(hash);
+  await auditA11y(`a11y mobile ${hash}`);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 await sleep(150);
@@ -320,10 +397,10 @@ await page.fill('#quiz-search', 'ITR');
 await sleep(250);
 check((await page.locator('#quiz-list [data-qcard]').count()) >= 1, 'quiz search returns questions');
 
-// 11. Practice Labs: all 18 labs open, selected interactions.
+// 11. Practice Labs: all 20 labs open, selected interactions.
 await go('#training?tab=labs');
 const labIds = await page.evaluate(() => Array.from(document.querySelectorAll('[data-lab-card]')).map((a) => a.dataset.labCard));
-check(labIds.length === 18, `lab catalogue shows 18 labs (got ${labIds.length})`);
+check(labIds.length === 20, `lab catalogue shows 20 labs (got ${labIds.length})`);
 for (const id of labIds) {
   const before = errors.length;
   await go(`#training?tab=labs&lab=${encodeURIComponent(id)}`);
@@ -520,6 +597,10 @@ check((await page.locator('#vault-people [data-taxpayer="sunitha-reddy"].active'
 
 // 16. Right to Know: counts, search, category and status filters, empty states.
 await go('#right-to-know');
+const rtkMeta = await page.locator('[data-content-meta]').innerText();
+check(/Last reviewed 27 Dec 2026/.test(rtkMeta) && /Next review 27 Dec 2027/.test(rtkMeta), 'Right to Know shows content snapshot and review dates');
+const rtkMetaStatus = await page.locator('[data-content-meta] [data-review-status]').getAttribute('data-review-status');
+check(['current', 'due-soon', 'overdue'].includes(rtkMetaStatus), 'Right to Know shows a content review status badge');
 check((await page.locator('[data-rtk-case]').count()) === 43, 'Right to Know renders 43 cases');
 check((await page.locator('[data-rtk-term]').count()) === 157, 'Right to Know renders 157 legal terms');
 await page.fill('#rtk-search', 'GSTR-2B');
@@ -620,6 +701,10 @@ await page.locator('[data-qcard="acc-equation"] [data-opt="1"]').click();
 await sleep(250);
 check(/Correct\./.test(await page.locator('[data-qcard="acc-equation"]').innerText()), 'correct quiz answer gives feedback');
 await go('#learning');
+const learningMeta = await page.locator('[data-content-meta]').innerText();
+check(/Last reviewed 27 Dec 2026/.test(learningMeta) && /Next review 27 Dec 2027/.test(learningMeta), 'learning overview shows content snapshot and review dates');
+const learningMetaStatus = await page.locator('[data-content-meta] [data-review-status]').getAttribute('data-review-status');
+check(['current', 'due-soon', 'overdue'].includes(learningMetaStatus), 'learning overview shows a content review status badge');
 const afterQuiz = await readState();
 check(afterQuiz.gamification.xp === 60, `correct quiz answer adds 10 XP (got ${afterQuiz.gamification.xp})`);
 check(afterQuiz.gamification.awards['quiz:acc-equation:correct']?.xp === 10, 'quiz award is recorded in the ledger');
@@ -633,6 +718,10 @@ check(Object.values(afterReload.gamification.awards).filter((a) => a.label === '
 
 // 19. Help & Support: kind presets, TXT download, view/close, CSV escaping, backup and persistence.
 await go('#support');
+const supportMeta = await page.locator('[data-content-meta]').innerText();
+check(/Last reviewed 27 Dec 2026/.test(supportMeta) && /Next review 27 Dec 2027/.test(supportMeta), 'Help & Support shows content snapshot and review dates');
+const supportMetaStatus = await page.locator('[data-content-meta] [data-review-status]').getAttribute('data-review-status');
+check(['current', 'due-soon', 'overdue'].includes(supportMetaStatus), 'Help & Support shows a content review status badge');
 await click('[data-new-ticket]');
 await page.waitForSelector('#tk-form');
 check((await page.locator('#tk-form select[name="kind"]').inputValue()) === 'Issue or mistake', 'ticket kind starts as Issue or mistake');
@@ -677,6 +766,16 @@ await click('[data-view-ticket]');
 await page.waitForSelector('.modal', { timeout: 5000 });
 check(/TK-0001/.test(await page.locator('.modal').innerText()) && /Corrected in GSTR-1\./.test(await page.locator('.modal').innerText()), 'ticket view modal shows the saved details');
 check((await page.locator('.modal [data-close-ticket]').count()) === 1, 'open ticket offers Mark Closed');
+check((await page.locator('.modal [data-copy-ticket-modal]').count()) === 1, 'open ticket offers Copy TXT');
+await click('.modal [data-copy-ticket-modal]');
+let copiedTicket = '';
+for (let i = 0; i < 12; i += 1) {
+  copiedTicket = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+  if (copiedTicket.includes('TK-0001')) break;
+  await sleep(120);
+}
+check(copiedTicket.includes('Ticket: TK-0001') && copiedTicket.includes('HOW IT WAS SOLVED / EXPECTED RESULT') && copiedTicket.includes('TRAINING / PRACTICE NOTE:'), 'Copy TXT copies the ticket text to the clipboard');
+check((await page.locator('.modal').count()) === 1, 'Copy TXT keeps the ticket modal open');
 await click('.modal [data-close-ticket]');
 await sleep(300);
 check((await readState()).tickets[0].status === 'Closed', 'ticket can be marked Closed');
@@ -693,6 +792,16 @@ check(/"GST wrong GSTIN ""case"", test"/.test(csvLines[1]), 'CSV escapes quotes 
 check(/Line one Line ""two"" with comma, and GSTIN\./.test(csvLines[1]), 'CSV flattens newlines and escapes quotes in the situation');
 check(csvLines[1].includes('help-and-support/issue-TK-0001-gst-wrong-gstin-case-test.txt'), 'CSV includes the suggested help-and-support file path');
 check(/"Closed"/.test(csvLines[1]), 'CSV reflects the closed ticket status');
+const [bundleDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-dl-bundle]').click(),
+]);
+check(/^taxpractice-help-bundle-\d{4}-\d{2}-\d{2}\.json$/.test(bundleDownload.suggestedFilename()), 'contribution bundle download has a dated JSON name');
+const bundle = JSON.parse(fs.readFileSync(await bundleDownload.path(), 'utf8'));
+check(bundle.schema === 'taxpractice-help-bundle-v1' && Array.isArray(bundle.files) && bundle.files.length === 1, 'bundle stores the saved ticket files');
+check(bundle.files[0].fileName === 'issue-TK-0001-gst-wrong-gstin-case-test.txt' && bundle.files[0].text.includes('Ticket: TK-0001') && bundle.files[0].text.includes('TRAINING / PRACTICE NOTE:'), 'bundle holds the ticket TXT content and file name');
+check(bundle.csv === csvText, 'bundle CSV matches the downloaded CSV');
+check(/TRAINING ONLY/.test(bundle.note) && Array.isArray(bundle.instructions) && bundle.instructions.length >= 3, 'bundle includes training note and upload instructions');
 const [progressDownload] = await Promise.all([
   page.waitForEvent('download', { timeout: 8000 }),
   page.locator('[data-dl-progress]').click(),
@@ -706,8 +815,287 @@ await page.waitForSelector('.content', { timeout: 8000 });
 await sleep(300);
 check((await txt()).includes('GST wrong GSTIN "case", test') && /Closed/.test(await txt()), 'closed ticket persists on the support page after reload');
 
+// 20. Timed mock exam: start, answer, reload/resume, manual submit, TXT scorecard,
+// review links, auto-submit on expiry, history/trends and zero XP impact.
+await go('#mock-exam');
+check(/TRAINING ONLY/.test(await txt()), 'mock exam hall shows TRAINING ONLY banner');
+check((await page.locator('[data-start-mock]').count()) === 5, 'mock exam hall offers 5 full/sectional papers');
+const beforeMock = await readState();
+check(beforeMock.mockExams && Array.isArray(beforeMock.mockExams.attempts) && beforeMock.mockExams.attempts.length === 0, 'mock attempts start empty');
+check(/Full mock exam/.test(await txt()) && /GST sectional mock/.test(await txt()), 'mock sections list titles');
+check(/No backup|Download a backup|Mock exam hall/i.test(await txt()), 'mock hall renders setup copy');
+
+await click('[data-start-mock="gst"]');
+await page.waitForSelector('[data-mock-run]', { timeout: 6000 });
+await sleep(200);
+check(/\d{2}:\d{2}/.test(await page.locator('[data-mock-clock]').innerText()), 'mock timer shows MM:SS');
+check(/Question 1 of 10/.test(await page.locator('[data-mock-progress]').innerText()), 'mock progress starts at question 1 of 10');
+check((await page.locator('.mock-palette-btn').count()) === 10, 'question palette lists 10 questions');
+await auditA11y('a11y mock active');
+
+const activeBefore = await readState();
+check(activeBefore.mockExams.active.sectionId === 'gst' && activeBefore.mockExams.active.questionIds.length === 10, 'GST mock attempt saved with 10 questions');
+check(activeBefore.mockExams.active.endsAt - activeBefore.mockExams.active.startedAt === 15 * 60 * 1000, 'GST mock has a 15 minute timer');
+if (await page.locator('[data-mock-q] [data-mock-opt]').count()) {
+  await page.locator('[data-mock-q] [data-mock-opt]').first().click();
+  await sleep(250);
+} else {
+  await page.fill('#mock-num-input', '1234');
+  await click('[data-mock-save-num]');
+  await sleep(250);
+}
+check(/1 answered/.test(await page.locator('[data-mock-progress]').innerText()), 'answering updates the progress count');
+check((await page.locator('.mock-palette-btn.is-answered').count()) === 1, 'answered question is marked in the palette');
+const activeAfterAnswer = await readState();
+check(Object.keys(activeAfterAnswer.mockExams.active.answers).length === 1, 'mock answer is saved in localStorage');
+check(activeAfterAnswer.gamification.xp === beforeMock.gamification.xp, 'answering a mock question gives no XP');
+check(Object.keys(activeAfterAnswer.quiz.answered).length === Object.keys(beforeMock.quiz.answered).length, 'mock answers stay separate from quiz answers');
+await click('[data-mock-next]');
+await sleep(250);
+check(/Question 2 of 10/.test(await page.locator('[data-mock-progress]').innerText()), 'next navigates to question 2');
+check((await page.locator('.mock-palette-btn.is-current').innerText()).trim() === '2', 'palette tracks current question');
+
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('[data-mock-run]', { timeout: 8000 });
+await sleep(250);
+check(/Question 2 of 10/.test(await page.locator('[data-mock-progress]').innerText()) && /1 answered/.test(await page.locator('[data-mock-progress]').innerText()), 'reload resumes the active mock at the saved question and answer');
+check((await readState()).mockExams.active.endsAt === activeBefore.mockExams.active.endsAt, 'reload keeps the original timer deadline');
+
+await click('.mock-pause-link');
+check((await page.locator('[data-mock-resume]').count()) === 1, 'pausing shows the resume banner');
+check(/timer keeps running/i.test(await page.locator('[data-mock-resume]').innerText()), 'resume banner explains the timer keeps running');
+check((await readState()).mockExams.active !== null, 'pausing does not discard the active attempt');
+await click('[data-mock-resume] a');
+await page.waitForSelector('[data-mock-run]', { timeout: 6000 });
+check(/Question 2 of 10/.test(await page.locator('[data-mock-progress]').innerText()), 'resume link returns to the active mock');
+
+await click('[data-mock-submit]');
+await page.waitForSelector('.modal [data-ok]', { timeout: 4000 });
+check(/unanswered question/i.test(await page.locator('.modal').innerText()), 'manual submit warns about unanswered questions');
+await click('.modal [data-ok]');
+await page.waitForSelector('[data-mock-attempt-review]', { timeout: 8000 });
+await sleep(250);
+check(/\d+ \/ 10/.test(await page.locator('[data-mock-score]').innerText()), 'review shows score out of 10');
+check(/Wrong-answer review/.test(await txt()), 'review shows wrong-answer section');
+check((await page.locator('[data-mock-review]').count()) >= 9, 'review lists wrong and unanswered questions');
+check((await page.locator('[data-mock-review] a[href^="#training?tab=learn&topic="]').count()) >= 9, 'each review item links to its guide');
+check(/Correct answer/.test(await txt()) && /Explanation:/.test(await txt()), 'review shows correct answers and explanations');
+await auditA11y('a11y mock review');
+const firstAttemptState = await readState();
+check(firstAttemptState.mockExams.active === null && firstAttemptState.mockExams.attempts.length === 1, 'manual submit stores one finished attempt and clears active');
+const firstAttempt = firstAttemptState.mockExams.attempts[0];
+check(firstAttempt.sectionId === 'gst' && firstAttempt.total === 10 && firstAttempt.answered === 1 && firstAttempt.autoSubmitted === false, 'submitted GST attempt stats are recorded');
+check(firstAttemptState.gamification.xp === beforeMock.gamification.xp, 'submitting a mock attempt gives no XP');
+check(Object.keys(firstAttemptState.quiz.answered).length === Object.keys(beforeMock.quiz.answered).length, 'mock submit does not touch quiz answers');
+check(!Object.keys(firstAttemptState.quiz.answered).some((k) => firstAttempt.questionIds.includes(k)), 'mock questions never appear in quiz answers');
+
+const [scoreDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-mock-download-txt]').click(),
+]);
+const scoreName = scoreDownload.suggestedFilename();
+check(/^taxpractice-mock-scorecard-gst-\d{4}-\d{2}-\d{2}\.txt$/.test(scoreName), `mock scorecard TXT has expected name (got ${scoreName})`);
+const scoreText = fs.readFileSync(await scoreDownload.path(), 'utf8');
+for (const expected of ['TAXPRACTICE MOCK EXAM SCORECARD', 'TRAINING ONLY', 'Section: GST sectional mock', '/ 10 (', 'Correct answer:', 'TRAINING / PRACTICE NOTE:']) {
+  check(scoreText.includes(expected), `mock scorecard TXT includes ${expected}`);
+}
+check(scoreText.includes('#training?tab=learn&topic='), 'mock scorecard TXT includes guide links');
+check((await page.locator('[data-mock-print]').count()) === 1, 'review offers a printable scorecard');
+
+await go('#mock-exam?view=setup');
+check((await page.locator('[data-mock-history-item]').count()) === 1, 'history lists the completed attempt');
+const oneStats = await readState();
+check(oneStats.mockExams.attempts.length === 1, 'history persists after navigation');
+await auditA11y('a11y mock hall history');
+
+await click('[data-start-mock="accounting"]');
+await page.waitForSelector('[data-mock-run]', { timeout: 6000 });
+await sleep(200);
+check(/Question 1 of 4/.test(await page.locator('[data-mock-progress]').innerText()), 'accounting sectional mock has 4 questions');
+check((await readState()).mockExams.active.sectionId === 'accounting', 'second active attempt saved');
+// Simulate an attempt whose full duration elapsed in the past, then reload to
+// exercise auto-submit. (Keep endsAt after startedAt so normalization keeps it.)
+await page.evaluate((key) => {
+  const d = JSON.parse(localStorage.getItem(key));
+  const a = d.mockExams.active;
+  a.startedAt = Date.now() - (a.durationSec * 1000 + 5000);
+  a.endsAt = a.startedAt + a.durationSec * 1000;
+  localStorage.setItem(key, JSON.stringify(d));
+}, STATE_KEY);
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('[data-mock-attempt-review]', { timeout: 8000 });
+await sleep(300);
+check(/auto-submitted when the timer ended/i.test(await txt()), 'expired mock auto-submits with an explanatory note');
+check(/0 \/ 4/.test(await page.locator('[data-mock-score]').innerText()), 'auto-submitted attempt scores zero when unanswered');
+const secondAttemptState = await readState();
+check(secondAttemptState.mockExams.active === null && secondAttemptState.mockExams.attempts.length === 2, 'auto-submit adds a second attempt and clears active');
+const secondAttempt = secondAttemptState.mockExams.attempts[1];
+check(secondAttempt.sectionId === 'accounting' && secondAttempt.autoSubmitted === true && secondAttempt.unanswered === 4, 'auto-submitted attempt is flagged and unanswered');
+check(secondAttempt.gamification === undefined && secondAttemptState.gamification.xp === beforeMock.gamification.xp, 'auto-submit gives no XP');
+await go('#mock-exam?view=setup');
+check((await page.locator('[data-mock-history-item]').count()) === 2, 'history lists both attempts');
+check(/Mock exam performance/.test(await txt()) && /Accounting/.test(await txt()), 'history shows trends and per-section stats');
+await auditA11y('a11y mock hall two attempts');
+
+// 21. Classroom: templates, JSON import, progress tracking, exports, worksheet and persistence.
+await go('#classroom');
+check(/TRAINING ONLY/.test(await txt()), 'classroom shows TRAINING ONLY banner');
+const classMeta = await page.locator('[data-content-meta]').innerText();
+check(/Last reviewed 27 Dec 2026/.test(classMeta) && /Next review 27 Dec 2027/.test(classMeta), 'classroom shows content snapshot dates');
+check((await page.locator('[data-class-empty]').count()) === 1, 'classroom starts with an empty state');
+check((await page.locator('[data-class-template]').count()) === 4, 'classroom offers four starter templates');
+const classXpBefore = (await readState()).gamification.xp;
+await click('[data-use-template="gst-returns-week"]');
+await page.waitForSelector('[data-class-assignment]', { timeout: 5000 });
+await sleep(220);
+check((await page.locator('[data-class-assignment]').count()) === 1, 'adding a template creates one assignment');
+const templateCardText = await page.locator('[data-class-assignment]').innerText();
+check(/GST returns and input tax credit week/.test(templateCardText), 'template card shows the assignment title');
+check((await page.locator('[data-class-assignment] [data-class-task]').count()) === 6, 'GST template lists six tasks');
+check(/2 of 6 tasks complete/.test(templateCardText), 'template progress reflects the studied guide and submitted mock');
+check((await page.locator('[data-class-task="read-registration"]').getAttribute('class') || '').includes('is-done'), 'studied guide task is marked done');
+check((await page.locator('[data-class-task="mock-gst"]').getAttribute('class') || '').includes('is-done'), 'submitted mock task is marked done');
+check((await page.locator('[data-class-task="quiz-gst"] [data-class-open]').getAttribute('href')) === '#training?tab=quiz&cat=GST', 'quiz task links to its Question Bank category');
+check((await page.locator('[data-class-task="drill-registration"] [data-class-open]').getAttribute('href')) === '#training?tab=labs&lab=gst-registration-drill', 'lab task links to its Practice Lab');
+check((await page.locator('[data-class-open]').count()) >= 5, 'non-manual tasks link into the app');
+await auditA11y('a11y classroom template');
+await click('[data-toggle-manual]');
+await sleep(250);
+let classState = await readState();
+check(classState.classroom.assignments.length === 1 && classState.classroom.assignments[0].manual['manual-invoice'] === true, 'manual class task tick is saved locally');
+check(/3 of 6 tasks complete/.test(await page.locator('[data-class-assignment]').innerText()), 'manual tick advances template progress');
+check((await page.locator('[data-class-assignment] [data-class-pct]').innerText()) === '50%', 'template progress ring shows 50%');
+check((await page.locator('[data-toggle-manual]').getAttribute('aria-pressed')) === 'true', 'manual task toggle exposes pressed state');
+
+await click('[data-import-assignment]');
+await page.waitForSelector('#class-import-form', { timeout: 5000 });
+await page.locator('#class-import-form button[type="submit"]').click();
+await sleep(150);
+check(/Paste assignment JSON/.test(await page.locator('[data-import-error]').innerText()), 'empty assignment import shows a validation error');
+await page.fill('#class-import-text', JSON.stringify({ schema: 'taxpractice-assignment-v0', title: 'Bad', tasks: [{ id: 'x', type: 'manual' }] }));
+await page.locator('#class-import-form button[type="submit"]').click();
+await sleep(150);
+check(/must use schema/.test(await page.locator('[data-import-error]').innerText()), 'wrong assignment schema is rejected with a hint');
+await click('.modal [data-close-modal]');
+check((await page.locator('.modal').count()) === 0, 'closing import modal leaves assignments unchanged');
+check((await readState()).classroom.assignments.length === 1, 'rejected imports do not change saved assignments');
+
+const importPayload = {
+  schema: 'taxpractice-assignment-v1',
+  id: 'e2e-class-1',
+  title: 'E2E imported assignment',
+  instructor: 'Practice faculty',
+  className: 'Batch A',
+  dueDate: '2027-01-15',
+  instructions: 'Complete the tasks and bring your working.',
+  tasks: [
+    { id: 'read', title: 'Read GST registration guide', type: 'topic', target: 'gst-registration' },
+    { id: 'quiz', title: 'Answer 2 GST questions', type: 'quiz', target: 'GST', count: 2 },
+    { id: 'manual', title: 'Bring a fictional invoice', type: 'manual', target: 'Class worksheet' },
+  ],
+};
+await click('[data-import-assignment]');
+await page.waitForSelector('#class-import-form', { timeout: 5000 });
+await page.setInputFiles('#class-import-file', { name: 'e2e-assignment.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(importPayload)) });
+await page.waitForFunction(() => document.querySelector('#class-import-text')?.value.includes('E2E imported assignment'), null, { timeout: 4000 });
+check(true, 'choosing an assignment JSON file fills the paste box');
+await page.locator('#class-import-form button[type="submit"]').click();
+await page.waitForFunction(() => !document.querySelector('.modal'), null, { timeout: 5000 });
+await sleep(300);
+check((await page.locator('[data-class-assignment]').count()) === 2, 'imported JSON adds a second assignment');
+const importedText = await page.locator('[data-class-assignment="e2e-class-1"]').innerText();
+check(/E2E imported assignment/i.test(importedText) && /Batch A/i.test(importedText) && /Practice faculty/i.test(importedText), 'imported assignment shows title, class and instructor');
+check(/Due 15\/01\/2027/.test(importedText), 'imported assignment shows formatted due date');
+check(/1 of 3 tasks complete/.test(importedText) && /33%/.test(importedText), 'imported assignment derives progress from saved study state');
+check((await page.locator('[data-class-assignment="e2e-class-1"] [data-class-task]').count()) === 3, 'imported assignment renders its three tasks');
+
+const [classProgressDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-export-class-progress="e2e-class-1"]').click(),
+]);
+check(/^taxpractice-class-progress-e2e-class-1-\d{4}-\d{2}-\d{2}\.json$/.test(classProgressDownload.suggestedFilename()), 'per-assignment progress JSON has a descriptive name');
+const classProgress = JSON.parse(fs.readFileSync(await classProgressDownload.path(), 'utf8'));
+check(classProgress.schema === 'taxpractice-progress-v1' && classProgress.assignments.length === 1, 'progress JSON stores schema and one assignment');
+check(classProgress.assignments[0].id === 'e2e-class-1' && classProgress.assignments[0].progress.done === 1 && classProgress.assignments[0].progress.total === 3, 'progress JSON carries per-task progress');
+check(/TRAINING ONLY/.test(classProgress.note), 'progress JSON carries training-only note');
+
+const [allClassDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-dl-class-progress]').click(),
+]);
+check(/^taxpractice-class-progress-all-\d{4}-\d{2}-\d{2}\.json$/.test(allClassDownload.suggestedFilename()), 'all-progress JSON has a descriptive name');
+const allClass = JSON.parse(fs.readFileSync(await allClassDownload.path(), 'utf8'));
+check(allClass.summary.total === 2 && allClass.summary.active === 2 && allClass.summary.complete === 0, 'all-progress summary totals active assignments');
+check(allClass.assignments.length === 2 && allClass.assignments.some((a) => a.id === 'e2e-class-1' && a.progress.done === 1), 'all-progress JSON includes each assignment');
+check(allClass.assignments.some((a) => a.progress.done === 3 && a.progress.total === 6), 'all-progress JSON includes template progress');
+
+const [assignmentDownload] = await Promise.all([
+  page.waitForEvent('download', { timeout: 8000 }),
+  page.locator('[data-export-assignment="e2e-class-1"]').click(),
+]);
+check(assignmentDownload.suggestedFilename() === 'taxpractice-assignment-e2e-class-1.json', 'assignment JSON download has expected name');
+const sharedAssignment = JSON.parse(fs.readFileSync(await assignmentDownload.path(), 'utf8'));
+check(sharedAssignment.schema === 'taxpractice-assignment-v1' && sharedAssignment.title === 'E2E imported assignment' && sharedAssignment.tasks.length === 3, 'downloaded assignment JSON round-trips');
+check(sharedAssignment.manual === undefined && sharedAssignment.importedAt === undefined, 'shared assignment JSON omits local-only fields');
+
+await context.addInitScript(() => { window.print = () => { window.__printCalled = true; }; });
+const [worksheetPopup] = await Promise.all([
+  context.waitForEvent('page', { timeout: 6000 }),
+  page.locator('[data-print-worksheet="e2e-class-1"]').click(),
+]);
+await worksheetPopup.waitForLoadState('domcontentloaded').catch(() => {});
+await sleep(450);
+const sheetText = await worksheetPopup.locator('body').innerText().catch(() => '');
+check(/TaxPractice classroom worksheet/.test(sheetText) && /E2E imported assignment/.test(sheetText), 'printable worksheet opens with assignment details');
+check(/TRAINING ONLY/.test(sheetText) && /Your working \/ answer/.test(sheetText) && /TRAINING \/ PRACTICE NOTE/.test(sheetText), 'printable worksheet carries training note and working space');
+check(await worksheetPopup.evaluate(() => window.__printCalled === true).catch(() => false), 'printable worksheet triggers the print dialog');
+await worksheetPopup.close();
+
+await click('[data-remove-assignment="e2e-class-1"]');
+await page.waitForSelector('.modal [data-ok]', { timeout: 4000 });
+await click('.modal [data-ok]');
+await sleep(300);
+check((await page.locator('[data-class-assignment]').count()) === 1, 'removing an assignment updates the list');
+classState = await readState();
+check(classState.classroom.assignments.length === 1 && classState.classroom.assignments[0].id.startsWith('gst-returns-week-'), 'removal persists and keeps the template assignment');
+check(classState.gamification.xp === classXpBefore, 'classroom actions do not change XP');
+
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('[data-class-assignment]', { timeout: 8000 });
+await sleep(250);
+check((await page.locator('[data-class-assignment]').count()) === 1 && /3 of 6 tasks complete/.test(await page.locator('[data-class-assignment]').innerText()), 'classroom assignment and manual tick persist after reload');
+await auditA11y('a11y classroom populated');
+
+// 22. Backup safety: confirm dialog offers backup-first, data modal has backup, and accessibility modal checks.
+await go('#practice-data');
+check((await page.locator('[data-vault-download-encrypted]').count()) === 1, 'vault offers encrypted backup download');
+check(/Browser storage used/.test(await txt()), 'vault shows the browser storage meter');
+await click('[data-vault-download-backup]');
+await sleep(300);
+check((await readState()).lastBackupAt.length > 10, 'downloading a backup records lastBackupAt');
+await auditA11y('a11y practice data after backup');
+await page.locator('#dataBtn').click();
+await page.waitForSelector('.modal', { timeout: 5000 });
+await auditA11y('a11y data modal');
+// Modal keyboard: focus stays inside, Escape closes and focus returns to the opener.
+check(await page.evaluate(() => Boolean(document.activeElement?.closest('.modal'))), 'opening the data modal moves focus inside it');
+await page.keyboard.press('Shift+Tab');
+check(await page.evaluate(() => Boolean(document.activeElement?.closest('.modal'))), 'Shift+Tab wraps focus inside the modal');
+await page.keyboard.press('Escape');
+await sleep(200);
+check((await page.locator('.modal').count()) === 0, 'Escape closes the data modal');
+check(await page.evaluate(() => document.activeElement?.id === 'dataBtn'), 'focus returns to the modal opener after close');
+
 // Final error check and summary.
 check(errors.length === 0, `no console/page errors during the run (${errors.slice(0, 5).join(' | ')})`);
+if (failures.length) {
+  try {
+    const outDir = path.join(ROOT, 'test-results');
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'e2e-failures.txt'), failures.join('\n') + '\n');
+    await page.screenshot({ path: path.join(outDir, 'e2e-final.png'), fullPage: true });
+  } catch { /* artifact capture is best-effort */ }
+}
 await browser.close();
 stopServer();
 console.log(`\nPlaywright checks: ${passed} passed, ${failures.length} failed`);

@@ -4,14 +4,14 @@ const { LABS, CATEGORIES, labById } = await import('../src/training/tutor/labs/c
 const { labSummary, caseScore, casePassed, answersMatch, isLabCompleted, labMarkCompleted } = await import('../src/training/lab-progress.js');
 const learn = await import('../src/training/learn-data.js');
 
-const IDS = ['itr1-cases', 'house-property', 'deductions', 'capital-gains', 'capital-gains-calculator', 'tax-calculator', 'house-property-calculator', 'gst-practice-workbook', 'gst-exam-problems', 'gst-registration-drill', 'itr-portal-registration', 'ais-lab', 'tds-calculator', 'compliance-checker', 'tally-vouchers', 'bank-vouchers', 'painting-final-accounts', 'accounting-terms'];
+const IDS = ['itr1-cases', 'house-property', 'deductions', 'capital-gains', 'capital-gains-calculator', 'tax-calculator', 'house-property-calculator', 'gst-practice-workbook', 'gst-exam-problems', 'gst-registration-drill', 'itr-portal-registration', 'ais-lab', 'tds-calculator', 'compliance-checker', 'tally-vouchers', 'bank-vouchers', 'painting-final-accounts', 'gst-invoice-accounting', 'depreciation-adjustments', 'accounting-terms'];
 const BACKENDS = ['case', 'calculator', 'workbook', 'voucher', 'simulator', 'statement', 'glossary'];
 const CATS = ['Income Tax', 'Capital Gains', 'GST', 'Registrations', 'TDS & TCS', 'Compliance', 'Accounting'];
 
-test('Lab catalogue: 18 exact labs, valid metadata and categories', () => {
-  assert.equal(LABS.length, 18);
+test('Lab catalogue: 20 exact labs, valid metadata and categories', () => {
+  assert.equal(LABS.length, 20);
   assert.deepEqual(LABS.map((l) => l.id), IDS);
-  assert.equal(new Set(IDS).size, 18);
+  assert.equal(new Set(IDS).size, 20);
   for (const l of LABS) {
     assert.ok(CATS.includes(l.category), `bad category ${l.category}`);
     assert.ok(BACKENDS.includes(l.backend), `bad backend ${l.backend}`);

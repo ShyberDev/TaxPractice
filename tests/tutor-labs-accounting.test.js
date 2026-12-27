@@ -110,3 +110,112 @@ test('Final accounts: statements consistent and 12+ checkable questions', () => 
   assert.ok(Math.abs(qsById.q09.answer - 30.74) <= 0.01);
   assert.ok(!/<\/?[a-z][^>]*>/i.test(JSON.stringify(final)));
 });
+
+test('GST invoice accounting lab: 4 cases with balanced tax splits and ITC set-off', async () => {
+  const lab = (await import('../src/training/tutor/labs/gst-invoice-accounting.js')).default;
+  assert.equal(lab.kind, 'case');
+  assert.equal(lab.cases.length, 4);
+  assert.deepEqual(lab.cases.map((c) => c.id), ['g1', 'g2', 'g3', 'g4']);
+  const byId = Object.fromEntries(lab.cases.map((c) => [c.id, c]));
+  const answers = (c) => Object.fromEntries(c.sections.flatMap((s) => s.fields).map((f) => [f.id, f.expected]));
+  const g1 = answers(byId.g1);
+  assert.equal(g1.taxable, 100000);
+  assert.equal(g1.cgst + g1.sgst, 18000);
+  assert.equal(g1.igst, 0);
+  assert.equal(g1.taxable + g1.cgst + g1.sgst + g1.igst, g1.invoiceTotal);
+  assert.match(g1.posting, /Debtor Dr 1,18,000; Sales Cr 1,00,000/);
+
+  const g2 = answers(byId.g2);
+  assert.equal(g2.purchaseIgst, 0.18 * g2.purchaseTaxable);
+  assert.equal(g2.purchaseTaxable + g2.purchaseIgst, g2.purchaseTotal);
+  assert.equal(g2.saleIgst, 0.18 * g2.saleTaxable);
+  assert.equal(g2.saleTaxable + g2.saleIgst, g2.saleTotal);
+  assert.equal(g2.itcAvailable, g2.purchaseIgst);
+  assert.equal(g2.netIgstPayable, g2.saleIgst - g2.itcAvailable);
+
+  const g3 = answers(byId.g3);
+  assert.equal(g3.purchaseCgst, g3.purchaseSgst);
+  assert.equal(g3.saleCgst, g3.saleSgst);
+  assert.equal(g3.netCgst, g3.saleCgst - g3.purchaseCgst);
+  assert.equal(g3.netSgst, g3.saleSgst - g3.purchaseSgst);
+  assert.equal(g3.netTotal, g3.netCgst + g3.netSgst);
+
+  const g4 = answers(byId.g4);
+  assert.equal(g4.discount, g4.listPrice * 0.1);
+  assert.equal(g4.taxable, g4.listPrice - g4.discount);
+  assert.equal(g4.cgst, g4.taxable * 0.06);
+  assert.equal(g4.sgst, g4.taxable * 0.06);
+  assert.equal(g4.invoiceTotal, g4.taxable + g4.cgst + g4.sgst);
+
+  for (const c of lab.cases) {
+    assert.ok(c.title && c.subtitle && c.background);
+    assert.ok(c.documents.length >= 1 && c.solution.length >= 1 && c.actions.length >= 1);
+    assert.ok(c.actions.every((a) => a.label && a.href.startsWith('#')));
+    for (const s of c.sections) {
+      assert.ok(s.id && s.title && s.fields.length >= 1);
+      for (const f of s.fields) {
+        assert.ok(f.id && f.label && f.explain, `field metadata on ${c.id}:${f.id}`);
+        assert.ok(f.type === 'money' || f.type === 'select');
+        if (f.type === 'money') assert.ok(Number.isFinite(f.expected) && f.expected >= 0);
+        if (f.type === 'select') assert.ok(f.options.includes(f.expected));
+      }
+    }
+  }
+  const raw = JSON.stringify(lab);
+  assert.ok(!/<[a-z][\w-]*(\s[^>]*)?>/i.test(raw), 'no raw HTML markup in lab data');
+  assert.ok(!/cadurganjali|durganjali|balusu|whatsapp|wa\.me|https?:\/\/|www\.|@gmail\.com/i.test(raw));
+});
+
+test('Depreciation and adjustments lab: 4 cases with consistent computed amounts', async () => {
+  const lab = (await import('../src/training/tutor/labs/depreciation-adjustments.js')).default;
+  assert.equal(lab.kind, 'case');
+  assert.equal(lab.cases.length, 4);
+  assert.deepEqual(lab.cases.map((c) => c.id), ['d1', 'd2', 'd3', 'd4']);
+  const byId = Object.fromEntries(lab.cases.map((c) => [c.id, c]));
+  const answers = (c) => Object.fromEntries(c.sections.flatMap((s) => s.fields).map((f) => [f.id, f.expected]));
+  const d1 = answers(byId.d1);
+  assert.equal(d1.base, 500000 - 50000);
+  assert.equal(d1.annual, d1.base / 8);
+  assert.equal(d1.accumulated, d1.annual * 3);
+  assert.equal(d1.bookValue, 500000 - d1.accumulated);
+  assert.match(d1.entry, /^Depreciation A\/c Dr 56,250; To Machinery A\/c 56,250$/);
+
+  const d2 = answers(byId.d2);
+  assert.equal(d2.year1Dep, 400000 * 0.15);
+  assert.equal(d2.wdv1, 400000 - d2.year1Dep);
+  assert.equal(d2.year2Dep, d2.wdv1 * 0.15);
+  assert.equal(d2.wdv2, d2.wdv1 - d2.year2Dep);
+  assert.equal(d2.totalDep, d2.year1Dep + d2.year2Dep);
+
+  const d3 = answers(byId.d3);
+  assert.equal(d3.expenseIncrease, 12000 + 8000);
+  assert.equal(d3.expenseDecrease, 6000);
+  assert.equal(d3.liabilityIncrease, d3.expenseIncrease);
+  assert.equal(d3.assetIncrease, 6000 + 45000);
+  assert.equal(d3.profitIncrease, 45000 - d3.expenseIncrease + d3.expenseDecrease);
+  assert.equal(d3.assetIncrease - d3.liabilityIncrease, d3.profitIncrease);
+
+  const d4 = answers(byId.d4);
+  assert.equal(d4.remaining, 200000 - d4.badDebts);
+  assert.equal(d4.provision, d4.remaining * 0.05);
+  assert.equal(d4.netDebtors, d4.remaining - d4.provision);
+  assert.equal(d4.plCharge, d4.badDebts + d4.provision);
+
+  for (const c of lab.cases) {
+    assert.ok(c.title && c.subtitle && c.background);
+    assert.ok(c.documents.length >= 1 && c.solution.length >= 1 && c.actions.length >= 1);
+    assert.ok(c.actions.every((a) => a.label && a.href.startsWith('#')));
+    for (const s of c.sections) {
+      assert.ok(s.id && s.title && s.fields.length >= 1);
+      for (const f of s.fields) {
+        assert.ok(f.id && f.label && f.explain, `field metadata on ${c.id}:${f.id}`);
+        assert.ok(f.type === 'money' || f.type === 'select');
+        if (f.type === 'money') assert.ok(Number.isFinite(f.expected) && f.expected >= 0);
+        if (f.type === 'select') assert.ok(f.options.includes(f.expected));
+      }
+    }
+  }
+  const raw = JSON.stringify(lab);
+  assert.ok(!/<[a-z][\w-]*(\s[^>]*)?>/i.test(raw), 'no raw HTML markup in lab data');
+  assert.ok(!/cadurganjali|durganjali|balusu|whatsapp|wa\.me|https?:\/\/|www\.|@gmail\.com/i.test(raw));
+});

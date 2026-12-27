@@ -205,7 +205,7 @@ function passbookHtml() {
       <div><span>Statement period</span><b>01/04/2025 to 31/03/2026</b></div>
       <div><span>Currency</span><b>INR</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Date</th><th>Particulars</th><th>Ref / Cheque</th><th class="num">Withdrawal (Dr)</th><th class="num">Deposit (Cr)</th><th class="num">Balance</th></tr></thead>
       <tbody>${trs}</tbody>
     </table></div>
@@ -277,7 +277,7 @@ function tdsSlipHtml() {
       <div><span>Address of employee</span><b>${esc(PERSON.address)}</b></div>
       <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Quarter</th><th>Date of deposit</th><th>Challan / payment</th><th class="num">TDS deposited (₹)</th></tr></thead>
       <tbody>${quarters.map(([q, dt, amt]) => `<tr><td>${esc(q)}</td><td>${esc(dt)}</td><td>ITNS 281 · 200 · ${esc(EMPLOYER.tan)}</td><td class="num">${inr0(amt)}</td></tr>`).join('')}
       <tr class="doc-total"><td colspan="3"><b>Total tax deducted and deposited</b></td><td class="num"><b>${inr0(20000)}</b></td></tr></tbody>
@@ -308,7 +308,7 @@ function fdCertificateHtml() {
       <div><span>Interest credited to</span><b>Savings a/c ${esc(PERSON.accountNo)} on 31/03/2026</b></div>
       <div><span>TDS deducted by bank</span><b>Nil (practice sample)</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table"><thead><tr><th>Description</th><th class="num">Amount (₹)</th></tr></thead><tbody>
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table"><thead><tr><th>Description</th><th class="num">Amount (₹)</th></tr></thead><tbody>
       <tr><td>Principal</td><td class="num">${inr0(FD_PRINCIPAL)}</td></tr>
       <tr><td>Interest for 01/04/2025 to 31/03/2026</td><td class="num">${inr0(FD_INTEREST)}</td></tr>
       <tr class="doc-total"><td><b>Maturity amount</b></td><td class="num"><b>${inr0(FD_PRINCIPAL + FD_INTEREST)}</b></td></tr>
@@ -334,7 +334,7 @@ function bankStatementHtml() {
       <div><span>PAN</span><b class="mono">${esc(PERSON.pan)}</b></div>
       <div><span>Address</span><b>${esc(PERSON.address)}</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Date</th><th>Particulars</th><th>Ref</th><th class="num">Withdrawal (Dr)</th><th class="num">Deposit (Cr)</th><th class="num">Balance</th></tr></thead>
       <tbody>${trs}</tbody>
     </table></div>
@@ -362,7 +362,7 @@ function raviSalesHtml() {
       <div><span>Nature of business</span><b>Kirana and household goods — B2C</b></div>
       <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Month</th><th class="num">Cash sales (₹)</th><th class="num">UPI sales (₹)</th><th class="num">Card sales (₹)</th><th class="num">Total (₹)</th></tr></thead>
       <tbody>${rows}
       <tr class="doc-total"><td><b>Total</b></td><td class="num"><b>${inr0(1440000)}</b></td><td class="num"><b>${inr0(1800000)}</b></td><td class="num"><b>${inr0(360000)}</b></td><td class="num"><b>${inr0(3600000)}</b></td></tr></tbody>
@@ -387,7 +387,7 @@ function raviUpiHtml() {
       <div><span>Settlement account</span><b class="mono">${esc(RAVI.accountNo)}</b></div>
       <div><span>IFSC</span><b class="mono">${esc(RAVI.ifsc)}</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Settlement date</th><th>Sales month</th><th class="num">UPI collections (₹)</th><th class="num">Fee (₹)</th><th class="num">Bank credit (₹)</th></tr></thead>
       <tbody>${rows}
       <tr class="doc-total"><td colspan="2"><b>Total</b></td><td class="num"><b>${inr0(1800000)}</b></td><td class="num"><b>Nil</b></td><td class="num"><b>${inr0(1800000)}</b></td></tr></tbody>
@@ -413,7 +413,7 @@ function raviPnlHtml() {
       <div><div class="small muted">PROFIT &amp; LOSS WORKING — FY 2025-26</div><h3>${esc(RAVI.biz)}</h3><div class="small muted">${esc(RAVI.name)} · PAN ${esc(RAVI.pan)}</div></div>
       <div class="doc-form-badge">PRACTICE<br>WORKING</div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Particulars</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>
         ${rows.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${inr0(v)}</td></tr>`).join('')}
@@ -452,7 +452,7 @@ function sunithaReceiptsHtml() {
       <div><span>Hospital fees</span><b>${esc(SUNITHA.hospital)}</b></div>
       <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Quarter</th><th class="num">Hospital fees (₹)</th><th class="num">Clinic fees (₹)</th><th class="num">Total receipts (₹)</th><th class="num">TDS by hospital (₹)</th></tr></thead>
       <tbody>${rows}
       <tr class="doc-total"><td><b>Total</b></td><td class="num"><b>${inr0(1800000)}</b></td><td class="num"><b>${inr0(720000)}</b></td><td class="num"><b>${inr0(2520000)}</b></td><td class="num"><b>${inr0(150000)}</b></td></tr></tbody>
@@ -483,7 +483,7 @@ function sunithaForm16aHtml() {
       <div><span>Section</span><b>194J — professional fees (sample)</b></div>
       <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Quarter</th><th class="num">Amount paid (₹)</th><th class="num">TDS deducted (₹)</th><th>Date of deposit</th></tr></thead>
       <tbody>${quarters.map(([q, amt, tds, dt]) => `<tr><td>${esc(q)}</td><td class="num">${inr0(amt)}</td><td class="num">${inr0(tds)}</td><td>${esc(dt)}</td></tr>`).join('')}
       <tr class="doc-total"><td><b>Total</b></td><td class="num"><b>${inr0(1800000)}</b></td><td class="num"><b>${inr0(150000)}</b></td><td>—</td></tr></tbody>
@@ -508,7 +508,7 @@ function sunithaExpensesHtml() {
       <div><div class="small muted">CLINIC EXPENSE STATEMENT — FY 2025-26</div><h3>${esc(SUNITHA.name)}</h3><div class="small muted">${esc(SUNITHA.clinic)}</div></div>
       <div class="doc-form-badge">PRACTICE<br>WORKING</div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Professional expense</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>
         ${rows.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${inr0(v)}</td></tr>`).join('')}
@@ -540,7 +540,7 @@ function prakashPnlHtml() {
       <div><div class="small muted">BUSINESS PROFIT &amp; LOSS — FY 2025-26</div><h3>${esc(PRAKASH.biz)}</h3><div class="small muted">${esc(PRAKASH.name)} · PAN ${esc(PRAKASH.pan)} · ${esc(PRAKASH.unit)}</div></div>
       <div class="doc-form-badge">PRACTICE<br>P&amp;L</div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Particulars</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>
         ${income.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${inr0(v)}</td></tr>`).join('')}
@@ -568,7 +568,7 @@ function prakashLandHtml() {
       <div><span>Property</span><b>Plot 14, Practice Layout, Hyderabad</b></div>
       <div><span>Holding period</span><b>More than 24 months</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Capital gains computation</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>
         <tr><td>Sale consideration</td><td class="num">${inr0(2500000)}</td></tr>
@@ -595,7 +595,7 @@ function prakashAisHtml() {
       <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
       <div><span>Type</span><b>Practice sample, not a government record</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Information category</th><th>Reported by</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>
         <tr><td>Salary</td><td>Practice Services</td><td class="num">${inr0(600000)}</td></tr>
@@ -632,7 +632,7 @@ function deccanExportsSalesHtml() {
       <div><span>GSTIN</span><b class="mono">${esc(NAVEEN.gstin)}</b></div>
       <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Invoice</th><th>Date</th><th>Foreign buyer</th><th>Shipping bill</th><th>Bank / FIRC ref</th><th class="num">FOB value (₹)</th></tr></thead>
       <tbody>${rows.map(([inv, dt, buyer, sb, firc, amt]) => `<tr><td>${esc(inv)}</td><td>${esc(dt)}</td><td>${esc(buyer)}</td><td>${esc(sb)}</td><td>${esc(firc)}</td><td class="num">${inr0(amt)}</td></tr>`).join('')}
       <tr class="doc-total"><td colspan="5"><b>Total export sales</b></td><td class="num"><b>${inr0(9000000)}</b></td></tr></tbody>
@@ -654,7 +654,7 @@ function deccanImportsHtml() {
       <div><div class="small muted">IMPORT PURCHASES, DUTY AND CLEARING — FY 2025-26</div><h3>${esc(NAVEEN.biz)}</h3><div class="small muted">${esc(NAVEEN.name)} · PAN ${esc(NAVEEN.pan)} · IEC ${esc(NAVEEN.iec)}</div></div>
       <div class="doc-form-badge">PRACTICE<br>IMPORT FILE</div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Particulars</th><th>Reference</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>${rows.map(([l, r, v]) => `<tr><td>${esc(l)}</td><td class="small muted">${esc(r)}</td><td class="num">${inr0(v)}</td></tr>`).join('')}
       <tr class="doc-total"><td colspan="2"><b>Total purchase, duty and import cost</b></td><td class="num"><b>${inr0(6320000)}</b></td></tr></tbody>
@@ -677,7 +677,7 @@ function deccanPnlHtml() {
       <div><div class="small muted">PROFIT &amp; LOSS WORKING — FY 2025-26</div><h3>${esc(NAVEEN.biz)}</h3><div class="small muted">${esc(NAVEEN.name)} · PAN ${esc(NAVEEN.pan)}</div></div>
       <div class="doc-form-badge">PRACTICE<br>P&amp;L</div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Particulars</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>
         <tr><td>Export sales</td><td class="num">${inr0(9000000)}</td></tr>
@@ -713,7 +713,7 @@ function rameshSalaryHtml() {
       <div><span>Payment mode</span><b>Cash salary; bonus and tips with salary</b></div>
       <div><span>TDS / Form 16</span><b>No TDS deducted · no payslip issued</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Month</th><th class="num">Salary (₹)</th><th class="num">Bonus (₹)</th><th class="num">Tips (₹)</th><th class="num">Total received (₹)</th></tr></thead>
       <tbody>${rows}
       <tr class="doc-total"><td><b>Total</b></td><td class="num"><b>${inr0(1200000)}</b></td><td class="num"><b>${inr0(12000)}</b></td><td class="num"><b>${inr0(18000)}</b></td><td class="num"><b>${inr0(1230000)}</b></td></tr></tbody>
@@ -749,12 +749,12 @@ function imranPayoutHtml() {
       <div><span>Vehicle</span><b>Two-wheeler · ${esc(IMRAN.vehicle)}</b></div>
       <div><span>Period</span><b>01/04/2025 to 31/03/2026</b></div>
     </div>
-    <div class="doc-table-scroll"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
       <thead><tr><th>Month</th><th class="num">Gross trip fares (₹)</th><th class="num">App commission (₹)</th><th class="num">Incentives (₹)</th><th class="num">Net payout (₹)</th></tr></thead>
       <tbody>${rows}
       <tr class="doc-total"><td><b>Total</b></td><td class="num"><b>${inr0(1050000)}</b></td><td class="num"><b>${inr0(210000)}</b></td><td class="num"><b>${inr0(30000)}</b></td><td class="num"><b>${inr0(870000)}</b></td></tr></tbody>
     </table></div>
-    <div class="doc-table-scroll" style="margin-top:10px"><table class="doc-table">
+    <div class="doc-table-scroll" tabindex="0" style="margin-top:10px"><table class="doc-table">
       <thead><tr><th>Running expense for the year</th><th class="num">Amount (₹)</th></tr></thead>
       <tbody>${exp.map(([l, v]) => `<tr><td>${esc(l)}</td><td class="num">${inr0(v)}</td></tr>`).join('')}
       <tr class="doc-total"><td><b>Total running expenses</b></td><td class="num"><b>${inr0(310000)}</b></td></tr></tbody>
@@ -789,7 +789,7 @@ function profCardHtml(c) {
     <h3>${esc(c.title)}</h3>
     <p class="prof-who">${esc(c.who)}</p>
     <div class="prof-block"><h4>How they earn</h4><p>${esc(c.earn)}</p></div>
-    <div class="doc-table-scroll"><table class="doc-table prof-table"><tbody>${facts}</tbody></table></div>
+    <div class="doc-table-scroll" tabindex="0"><table class="doc-table prof-table"><tbody>${facts}</tbody></table></div>
     <div class="prof-block"><h4>Expenses and deductions</h4><p>${esc(c.costs)}</p></div>
     <div class="prof-block"><h4>How they file</h4><p>${esc(c.filing)}</p></div>
     <div class="prof-block prof-keep"><h4>Records to keep</h4><p>${esc(c.records)}</p></div>
@@ -1083,7 +1083,7 @@ export function sampleDocumentsPage() {
         <span class="badge">${VAULT_TAXPAYERS.length} people</span>
       </div>
       <p class="small muted" style="margin:0 0 10px">New regime is assumed. Meera follows the ITR-1 case P1 figures. Other estimates use the practice calculator for AY 2026-27 with the sample figures shown, before any extra deduction. Verify with the current law and official utility before filing.</p>
-      <div class="doc-table-scroll"><table class="doc-table">
+      <div class="doc-table-scroll" tabindex="0"><table class="doc-table">
         <thead><tr><th>Taxpayer</th><th>ITR to file</th><th>Tax paid (TDS)</th><th>Estimated tax / result</th><th>Basis</th></tr></thead>
         <tbody>${taxRows}</tbody>
       </table></div>
@@ -1108,7 +1108,7 @@ export function sampleDocumentsPage() {
         <span class="badge">${LAB_NAMES.length} more</span>
       </div>
       <p class="small muted" style="margin:0 0 10px">These names are already used in the ITR utility and practice labs. Open the link to load their sample or case. No separate paper set is shown for them on this page.</p>
-      <div class="doc-table-scroll"><table class="doc-table doc-directory-table">
+      <div class="doc-table-scroll" tabindex="0"><table class="doc-table doc-directory-table">
         <thead><tr><th>Name / entity</th><th>PAN</th><th>Profile</th><th>Open</th></tr></thead>
         <tbody>${labRows}</tbody>
       </table></div>

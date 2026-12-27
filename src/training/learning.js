@@ -8,6 +8,7 @@ import { TRAINING_BANNER } from './common.js';
 import { scenarioById, scenarioThemeOf, SCENARIO_THEMES } from '../scenarios.js';
 import { computeProgress } from '../progress.js';
 import { summaryForState } from '../gamification.js';
+import { contentMetaHtml } from '../content-meta.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -91,6 +92,7 @@ export function learningPage() {
 
   const body = `
     <div class="training-banner" role="note"><b>TRAINING ONLY.</b> ${esc(TRAINING_BANNER.replace('TRAINING ONLY. ', ''))} XP, levels and badges are practice motivation, not tax rules.</div>
+    <p class="content-meta small muted" data-content-meta>${contentMetaHtml()}</p>
 
     <section class="learn-dashboard-hero" data-learning-hero>
       <div class="ldh-copy">
@@ -160,7 +162,7 @@ export function learningPage() {
           <div class="best-tile"><span class="small muted">Core Learning Path</span><b>${progress.overall.pct}%</b><span class="small muted">${progress.overall.done} of ${progress.overall.total} steps</span></div>
         </div>
         <p class="small muted best-note">This build stores progress in this browser only. There is no server and no cross-user leaderboard, so these are your personal bests.</p>
-        <div class="toolbar"><a class="btn sm ghost" href="#practice-data">Open Practice Data</a><a class="btn sm ghost" href="#path">Full Learning Path</a><a class="btn sm ghost" href="#training?tab=labs">All 18 labs</a></div>
+        <div class="toolbar"><a class="btn sm ghost" href="#practice-data">Open Practice Data</a><a class="btn sm ghost" href="#path">Full Learning Path</a><a class="btn sm ghost" href="#training?tab=labs">All labs</a></div>
       </section>
     </div>`;
 

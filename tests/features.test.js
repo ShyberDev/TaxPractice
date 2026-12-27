@@ -82,8 +82,9 @@ test('No raw exercise binaries, archives, images or local caches are tracked in 
     .split('\n').map((s) => s.trim()).filter(Boolean);
   assert.ok(listed.length > 10, 'git ls-files returned too few files');
   const forbiddenExt = /\.(zip|xlsx|xlsm|html|htm|pdf|png|jpe?g|gif|svg|gs|docx?|pptx?)$/i;
+  const pwaIcons = new Set(['icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png']);
   for (const f of listed) {
-    if (f.startsWith('evidence/') || f === 'index.html') continue; // existing app/screenshot evidence
+    if (f.startsWith('evidence/') || f === 'index.html' || pwaIcons.has(f)) continue; // existing evidence + generated text-monogram PWA icons
     assert.ok(!forbiddenExt.test(f), `raw source file must not be tracked: ${f}`);
     assert.ok(!f.startsWith('utility_incometax/'), `utility installer folder must not be tracked: ${f}`);
     assert.ok(!f.startsWith('.superpowers/'), `scratch folder must not be tracked: ${f}`);

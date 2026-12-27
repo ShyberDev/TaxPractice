@@ -1,6 +1,6 @@
 # TaxPractice — GST, Income Tax & Accounting Practice
 
-An offline-friendly browser practice platform for students of Indian tax, GST, payroll and accounting. All records stay in the browser. Nothing is uploaded or filed.
+An offline-friendly, installable browser practice platform for students of Indian tax, GST, payroll and accounting. All records stay in the browser. Nothing is uploaded or filed.
 
 **Live app:** <https://shyberdev.github.io/TaxPractice/>
 
@@ -13,14 +13,19 @@ An offline-friendly browser practice platform for students of Indian tax, GST, p
 - **FAST-DS 2026:** practice deposit screens and computation.
 - **PF / ESI:** establishment setup, employees, salary calculation and ECR practice.
 - **Learning Hub:** six modules, staged lessons, quizzes, guides, glossary and FAQ.
-- **Practice Labs:** 18 hands-on labs — case workbooks, calculators, simulators, vouchers, final accounts and glossary.
+- **Practice Labs:** 20 hands-on labs — case workbooks, calculators, simulators, vouchers, applied accounting, final accounts and glossary.
 - **Sample Documents:** 19 marked practice papers across seven taxpayers, plus 25 profession samples and 11 practice lab names, with search, taxpayer and profession filters.
 - **Right to Know:** 43 real-world tax and compliance scenarios (35 solved and 8 unsolved) and 157 plain-language legal terms across GST, Income Tax, TDS, MSME and company compliance.
-- **Help & Support:** save support tickets locally, download a ticket as TXT, export all tickets as CSV, and contribute reviewed cases or corrections through the `help-and-support/` folder.
-- **Practice vault:** four starter scenarios with their own workspace themes, JSON backup and restore, and multiple local student accounts.
+- **Help & Support:** save support tickets locally, copy or download a ticket as TXT, export all tickets as CSV or a one-file contribution bundle, and contribute reviewed cases or corrections through the `help-and-support/` folder and `.github/ISSUE_TEMPLATE/` issue forms.
+- **Mock Exams:** timed full mock (20 questions, 30 minutes) and sectional papers for GST, Income Tax, TDS & payroll and Accounting, with a question palette, auto-submit when time expires, attempt history and trends, wrong-answer review with guide links, and TXT or printable scorecards. Mock scores stay separate from XP.
+- **Classroom assignments:** add starter templates or import instructor assignment JSON (schema `taxpractice-assignment-v1`), track progress from real lab, guide, quiz and mock records or manual class tasks, and export progress JSON or print a worksheet. Nothing is sent to an instructor.
+- **Practice vault:** four starter scenarios with their own workspace themes, versioned JSON backup and restore with preview, optional passphrase-encrypted backup, backup-first confirmations, a last-backup reminder and a browser storage usage meter, plus multiple local student accounts.
+- **Offline PWA:** web app manifest, local branded icons, a versioned service worker that precaches the app shell and all source modules, offline and update indicators, and optional persistent browser storage.
 - **All states and UTs:** all 28 states and 8 union territories are available for the business profile, place of supply, GST and invoice defaults.
 - **Invoices:** buyer search from saved contacts, optional separate shipping details, and editable terms that default to the selected state's jurisdiction.
-- **Progress:** XP, levels, streaks, badges, daily and weekly missions, and module mastery.
+- **Progress:** XP, levels, streaks, badges, daily and weekly missions, and module mastery, separate from mock exam attempts and classroom tracking.
+- **Accessibility:** keyboard focus trapping and restoration in dialogs, Escape to close, `prefers-reduced-motion` styling, and automated WCAG A/AA checks with axe-core in browser tests.
+- **Content review:** visible content snapshot and review dates on Learning, Right to Know, Help & Support and Classroom, with a published changelog and annual review checklist in [`CONTENT-REVIEW.md`](CONTENT-REVIEW.md).
 
 ## Demo login
 
@@ -32,17 +37,32 @@ All names, PANs, GSTINs, TANs, challans and acknowledgements are dummy practice 
 
 ## Run locally
 
-The site is static. Use any static file server that supports ES modules.
+The site is static and has no runtime npm dependencies or external network calls. Use any static file server that supports ES modules.
 
 ```bash
 node server.mjs    # http://localhost:4173
 ```
 
-No npm dependencies are needed.
+### Tests and CI
+
+Unit tests use Node's built-in test runner. Browser E2E tests use Playwright and axe-core as dev dependencies; the script starts `server.mjs` itself.
+
+```bash
+npm ci
+npx playwright install chromium
+npm test            # unit tests
+npm run test:e2e    # browser E2E and accessibility checks
+```
+
+`tests/e2e.mjs` uses `CHROMIUM_PATH` when set, otherwise Playwright's bundled Chromium when installed, otherwise `/usr/bin/chromium`. `.github/workflows/ci.yml` runs `npm ci`, installs Chromium, runs both test suites on pushes and pull requests, and uploads `test-results/` artifacts on failure.
+
+## Content review
+
+Study figures and rules are learning notes only. The current snapshot (TY 2026-27 / AY 2027-28), review date, annual review process, checklist and public changelog live in [`CONTENT-REVIEW.md`](CONTENT-REVIEW.md) and `src/content-meta.js`. Update both together and run both test suites after any statutory change.
 
 ## Deploy
 
-This repository is served directly by GitHub Pages from the `main` branch root. Push to `main` to update the live site.
+This repository is served directly by GitHub Pages from the `main` branch root. Push to `main` to update the live site. The service worker bump in `sw.js` (`CACHE_VERSION`) when assets change and make sure new `src/**/*.js` files are added to its `PRECACHE` list.
 
 ## Disclaimer
 

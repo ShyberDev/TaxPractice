@@ -13,7 +13,7 @@ function ensureQuiz() {
   if (!Array.isArray(state.quiz.sessions)) state.quiz.sessions = [];
 }
 
-const subTabs = (view) => `<div class="sub-tabs" role="tablist" aria-label="Question bank sections">
+const subTabs = (view) => `<div class="sub-tabs" role="navigation" aria-label="Question bank sections">
   <a class="sub-tab ${view === 'practice' ? 'active' : ''}" href="#training?tab=quiz">Multiple-choice quiz <span class="count">${QUIZ_QUESTIONS.length}</span></a>
   <a class="sub-tab ${view === 'faq' ? 'active' : ''}" href="#training?tab=quiz&view=faq">FAQ <span class="count">${FAQ_ITEMS.length}</span></a>
 </div>`;

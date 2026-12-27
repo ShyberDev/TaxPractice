@@ -16,6 +16,12 @@ import { LEARN_TOPICS, learnProgress } from './learn-data.js';
 import { QUIZ_QUESTIONS, isValidAnswer } from './quiz-data.js';
 import { todayISO } from '../calc.js';
 import { scenarioCardsHtml, confirmAndStartScenario } from './welcome.js';
+import { backupAgeInfo, backupReminder } from '../backup-info.js';
+import { persistenceLabel, requestPersistentStorage } from '../pwa.js';
+import {
+  confirmDestructive, downloadBackupFile, openEncryptedBackupDialog,
+  practiceHasRecords, restoreBackupWithPreview, storageSnapshot,
+} from '../backup.js';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const countWhere = (list, predicate) => arr(list).filter((x) => Boolean(x) && typeof x === 'object' && predicate(x)).length;
@@ -57,6 +63,14 @@ export function practiceDataPage() {
   const gstReturns = t.gstReturns || {};
   const starter = starterSummary();
   const company = state.company || {};
+  const lastBackup = backupAgeInfo(state.lastBackupAt);
+  const backupNotice = backupReminder(state.lastBackupAt, { hasRecords: practiceHasRecords(state) });
+  const backupStamp = lastBackup.hasBackup
+    ? new Date(lastBackup.lastAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    : 'No backup downloaded yet';
+  const backupAge = lastBackup.hasBackup
+    ? (lastBackup.daysAgo === 0 ? 'today' : `${lastBackup.daysAgo} day${lastBackup.daysAgo === 1 ? '' : 's'} ago`)
+    : '';
   const guideProgress = learnProgress(state.learn?.learned && typeof state.learn.learned === 'object' ? state.learn.learned : {});
 
   const counts = [
@@ -128,27 +142,45 @@ export function practiceDataPage() {
       <div><h2>Data safety</h2><span class="small muted">Backup, restore or reset this browser's practice data</span></div>
     </div>
     <div class="inline-note warn-note" style="margin-bottom:14px">Everything lives in this browser's local storage only — nothing is uploaded or filed. Clearing browser storage removes your accounts and books, so download a backup first if you want to keep them.</div>
+    <div class="backup-status-row" data-backup-status>
+      <div>
+        <div class="eyebrow">Last backup</div>
+        <b data-last-backup-label>${esc(backupStamp)}</b>${backupAge ? ` <span class="small muted" data-last-backup-age>(${esc(backupAge)})</span>` : ''}
+      </div>
+      <span class="badge ${backupNotice ? 'warn' : lastBackup.hasBackup ? 'ok' : ''}">${lastBackup.hasBackup ? (backupNotice ? 'Backup stale' : 'Backup recent') : 'Not backed up'}</span>
+    </div>
+    <div class="inline-note ${backupNotice ? 'warn-note' : 'ok-note'} backup-reminder" data-backup-reminder ${backupNotice ? '' : 'hidden'}>${backupNotice ? `<b>${esc(backupNotice.title)}.</b> ${esc(backupNotice.message)}` : ''}</div>
     <div class="grid two vault-safety">
       <div class="card vault-safety-block">
         <h3>Download backup</h3>
-        <p class="small muted">Save a JSON file with your business profile, books, training records, study progress and starter choice.</p>
-        <button class="btn" type="button" data-vault-download-backup id="vault-download-backup">Download backup</button>
+        <p class="small muted">Save a JSON file with your business profile, books, training records, study progress and starter choice. Every download updates the last-backup date.</p>
+        <div class="toolbar" style="margin-bottom:10px">
+          <button class="btn" type="button" data-vault-download-backup id="vault-download-backup">Download backup (JSON)</button>
+          <button class="btn ghost" type="button" data-vault-download-encrypted id="vault-download-encrypted">Download encrypted backup…</button>
+        </div>
+        <div class="storage-meter-box" data-storage-box>
+          <div class="small muted">Browser storage used for practice data</div>
+          <div class="meter" data-storage-meter role="img" aria-label="Storage used"><span data-storage-meter-fill style="width:0%"></span></div>
+          <div class="small muted" data-storage-usage aria-live="polite">Checking storage use…</div>
+          <div class="small muted" data-storage-persist></div>
+        </div>
       </div>
       <div class="card vault-safety-block">
         <h3>Restore backup</h3>
-        <p class="small muted">Paste backup JSON or choose a backup file. An invalid file shows an error and leaves your current data untouched.</p>
+        <p class="small muted">Paste backup JSON or choose a backup file, then check the preview before replacing your current data. Plain and passphrase-encrypted backups are supported. An invalid or newer-format backup shows an error and leaves your current data untouched.</p>
         <div class="field"><label for="vault-backup-text">Backup JSON</label><textarea id="vault-backup-text" rows="4" placeholder="Paste the contents of a backup file here"></textarea></div>
         <div class="field"><label for="vault-backup-file">Or choose a backup file</label><input type="file" id="vault-backup-file" accept=".json,application/json"></div>
-        <div class="toolbar"><button class="btn" type="button" data-vault-import-backup id="vault-import-backup">Restore backup</button></div>
+        <div class="field"><label for="vault-passphrase">Passphrase (only for encrypted backups)</label><input id="vault-passphrase" type="password" autocomplete="off" placeholder="Leave blank for a plain backup"><span class="hint">The passphrase stays in this tab and is never stored.</span></div>
+        <div class="toolbar"><button class="btn" type="button" data-vault-import-backup id="vault-import-backup">Preview &amp; restore backup</button></div>
       </div>
       <div class="card vault-safety-block">
         <h3>Reset practice books (keep study progress)</h3>
-        <p class="small muted">Clears your business profile, books and all training records (including drafts and pending approvals) and sets your choice to using your own data. Learning Hub ticks, quiz answers and the rest of your study progress stay.</p>
+        <p class="small muted">Clears your business profile, books and all training records (including drafts and pending approvals) and sets your choice to using your own data. Learning Hub ticks, quiz answers, mock exam history and the rest of your study progress stay.</p>
         <button class="btn ghost" type="button" data-vault-reset-books id="vault-reset-books">Reset practice books (keep study progress)</button>
       </div>
       <div class="card vault-safety-block">
         <h3>Reset everything</h3>
-        <p class="small muted">Clears books, training records, study progress, quiz answers and your starter choice, returning this student account to a completely fresh state. You will be asked how to start again.</p>
+        <p class="small muted">Clears books, training records, study progress, quiz answers, mock exam history, classroom assignments and your starter choice, returning this student account to a completely fresh state. You will be asked how to start again.</p>
         <button class="btn danger" type="button" data-vault-reset-all id="vault-reset-all">Reset everything</button>
       </div>
     </div>
@@ -225,14 +257,21 @@ export function practiceDataPage() {
       }));
 
       // --- Data safety ----------------------------------------------------
-      $('[data-vault-download-backup]', root)?.addEventListener('click', () => {
-        const blob = new Blob([exportBackup()], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `taxpractice-backup-${todayISO()}.json`;
-        a.click();
-        URL.revokeObjectURL(a.href);
-        toast('Backup downloaded');
+      $('[data-vault-download-backup]', root)?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const name = await downloadBackupFile();
+          toast(`Backup downloaded (${name})`);
+          refresh();
+        } catch (err) {
+          btn.disabled = false;
+          toast(err.message || 'Could not download backup');
+        }
+      });
+
+      $('[data-vault-download-encrypted]', root)?.addEventListener('click', () => {
+        openEncryptedBackupDialog({ onDone: () => refresh() });
       });
 
       $('#vault-backup-file', root)?.addEventListener('change', async (e) => {
@@ -240,11 +279,13 @@ export function practiceDataPage() {
         if (file) $('#vault-backup-text', root).value = await file.text();
       });
 
-      $('[data-vault-import-backup]', root)?.addEventListener('click', () => {
+      $('[data-vault-import-backup]', root)?.addEventListener('click', async () => {
         const text = $('#vault-backup-text', root).value;
+        const passphrase = $('#vault-passphrase', root).value;
         if (!String(text || '').trim()) { toast('Paste backup JSON or choose a backup file first'); return; }
         try {
-          importBackup(text);
+          const restored = await restoreBackupWithPreview(text, { passphrase });
+          if (!restored) return;
           toast('Backup restored');
           refresh();
         } catch (err) {
@@ -253,8 +294,8 @@ export function practiceDataPage() {
       });
 
       $('[data-vault-reset-books]', root)?.addEventListener('click', async () => {
-        const ok = await confirmDialog(
-          'Clear your business profile, books and all training records (including drafts and pending approvals)? Learning Hub ticks and quiz answers stay. This cannot be undone.',
+        const ok = await confirmDestructive(
+          'Clear your business profile, books and all training records (including drafts and pending approvals)? Learning Hub ticks, quiz answers and mock exam history stay. This cannot be undone.',
           { title: 'Reset practice books?', okText: 'Reset practice books' },
         );
         if (!ok) return;
@@ -264,8 +305,8 @@ export function practiceDataPage() {
       });
 
       $('[data-vault-reset-all]', root)?.addEventListener('click', async () => {
-        const ok = await confirmDialog(
-          'Reset every practice record, book, training entry, study tick and quiz answer? This cannot be undone.',
+        const ok = await confirmDestructive(
+          'Reset every practice record, book, training entry, study tick, quiz answer, mock exam attempt and classroom assignment? This cannot be undone.',
           { title: 'Reset everything?', okText: 'Reset everything' },
         );
         if (!ok) return;
@@ -273,6 +314,23 @@ export function practiceDataPage() {
         toast('Practice data reset');
         go('#dashboard');
       });
+
+      // Storage usage meter (async browser estimate with a localStorage fallback).
+      (async () => {
+        const meter = await storageSnapshot();
+        if (!document.body.contains(root)) return;
+        const wrap = $('[data-storage-meter]', root);
+        const fill = $('[data-storage-meter-fill]', root);
+        const usage = $('[data-storage-usage]', root);
+        if (wrap) wrap.setAttribute('aria-label', meter.label);
+        if (fill) fill.style.width = `${meter.used > 0 ? Math.max(1, meter.widthPct) : 0}%`;
+        if (usage) usage.textContent = meter.label;
+        const persist = $('[data-storage-persist]', root);
+        if (persist) {
+          const granted = await requestPersistentStorage();
+          if (document.body.contains(persist)) persist.textContent = persistenceLabel(granted);
+        }
+      })();
     },
   };
 }

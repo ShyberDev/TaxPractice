@@ -344,3 +344,48 @@ test('help-and-support contribution files stay sanitised and match the ticket fo
     for (const re of banned) assert.ok(!re.test(text), `${name} contains banned pattern ${re}`);
   }
 });
+
+test('contribution bundle packs tickets, CSV and instructions without private contact fields', () => {
+  assert.equal(acct.SUPPORT_BUNDLE_SCHEMA, 'taxpractice-help-bundle-v1');
+  const tickets = [
+    { id: 'tk_1', no: 'TK-0002', date: '2026-12-26', student: 'Test Student', kind: 'Issue or mistake', category: 'GST and returns', priority: 'Normal', status: 'Open', department: 'Accounts and GST', subject: 'Wrong GSTIN', body: 'Typed GSTIN in the wrong box', solution: 'Corrected in GSTR-1', tags: 'GSTIN', notify: 'private@example.test' },
+    { id: 'tk_2', no: 'TK-0003', date: '2026-12-27', student: 'Test Student', kind: 'Real-world case to add', category: 'Right to Know case', priority: 'High', status: 'Solved', department: 'Learning content', subject: 'ITC reversal case', body: 'Blocked credit on car', solution: 'Reversed in GSTR-3B', tags: 'section 16', notify: 'private@example.test' },
+  ];
+  const raw = acct.supportBundle(tickets, { student: 'Test Student', exportedAt: '2026-12-27T10:00:00.000Z' });
+  const bundle = JSON.parse(raw);
+  assert.equal(bundle.schema, acct.SUPPORT_BUNDLE_SCHEMA);
+  assert.equal(bundle.exportedAt, '2026-12-27T10:00:00.000Z');
+  assert.equal(bundle.student, 'Test Student');
+  assert.match(bundle.note, /TRAINING ONLY/);
+  assert.ok(bundle.instructions.length >= 3);
+  assert.equal(bundle.files.length, 2);
+  assert.equal(bundle.files[0].fileName, 'issue-TK-0002-wrong-gstin.txt');
+  assert.match(bundle.files[0].text, /Ticket: TK-0002/);
+  assert.match(bundle.files[1].text, /HOW IT WAS SOLVED \/ EXPECTED RESULT/);
+  assert.equal(bundle.csv, acct.ticketsCsv(tickets));
+  assert.ok(!raw.includes('private@example.test'), 'optional contact details must not be included');
+  assert.ok(!raw.includes(tickets[0].notify));
+  const empty = JSON.parse(acct.supportBundle(null));
+  assert.equal(empty.files.length, 0);
+  assert.equal(empty.csv, acct.SUPPORT_CSV_HEAD.map(acct.csvCell).join(','));
+});
+
+test('GitHub issue templates request anonymised case and problem details', () => {
+  const dir = new URL('../.github/ISSUE_TEMPLATE/', import.meta.url);
+  const names = fs.readdirSync(dir).sort();
+  for (const required of ['case-contribution.yml', 'problem-report.yml']) assert.ok(names.includes(required), `${required} exists`);
+  const caseForm = fs.readFileSync(new URL('case-contribution.yml', dir), 'utf8');
+  for (const term of ['name: Add a real-world case or correction', 'TRAINING ONLY', 'Do not include real client names', 'id: kind', 'id: area', 'id: subject', 'id: situation', 'id: solution', 'id: tags', 'required: true']) {
+    assert.ok(caseForm.includes(term), `case template mentions ${term}`);
+  }
+  const problemForm = fs.readFileSync(new URL('problem-report.yml', dir), 'utf8');
+  for (const term of ['name: Report a website problem or suggestion', 'TRAINING ONLY', 'id: steps', 'id: expected', 'id: device', 'id: browser', 'required: true']) {
+    assert.ok(problemForm.includes(term), `problem template mentions ${term}`);
+  }
+  const banned = [/cadurganjali/i, /durganjali/i, /balusu/i, /whatsapp/i, /wa\.me/i, /9014644586/, /@gmail\.com/i, /https?:\/\//i, /www\./i];
+  for (const name of names) {
+    const text = fs.readFileSync(new URL(name, dir), 'utf8');
+    for (const re of banned) assert.ok(!re.test(text), `${name} contains banned reference ${re}`);
+    assert.ok(!/[A-Z]{5}\d{4}[A-Z]/.test(text), `${name} contains a real-looking PAN`);
+  }
+});

@@ -1,0 +1,86 @@
+name: Report a website problem or suggestion
+description: Report a bug, broken link, layout problem or improvement idea for TaxPractice.
+title: "[Problem] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **TRAINING ONLY.** Do not paste real PAN, Aadhaar, GSTIN, TAN, bank details, passwords or private documents. Screenshots and examples should use fictional practice data.
+  - type: dropdown
+    id: type
+    attributes:
+      label: What is it?
+      options:
+        - Something is not working
+        - Layout or mobile problem
+        - Accessibility problem
+        - Suggestion or improvement
+    validations:
+      required: true
+  - type: dropdown
+    id: page
+    attributes:
+      label: Where did it happen?
+      options:
+        - Practice books and invoices
+        - GST registration or returns
+        - Income Tax ITR utility
+        - TDS / TCS
+        - PF / ESI
+        - FAST-DS
+        - Learning Hub or Question Bank
+        - Practice Labs
+        - Mock Exams
+        - Classroom assignments
+        - Sample Documents or Right to Know
+        - Practice Data, backup or restore
+        - Help & Support
+        - Offline or PWA install
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Tell us what you clicked and what you expected to happen.
+      placeholder: |
+        1. Open ...
+        2. Press ...
+        3. Expected ... but saw ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result or suggested improvement
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Desktop browser
+        - Mobile browser
+        - Installed offline app
+        - Tablet
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version (optional)
+      placeholder: e.g. Chromium 143
+  - type: input
+    id: ticket
+    attributes:
+      label: Help & Support ticket number (optional)
+      placeholder: e.g. TK-0013
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have removed personal, client and contact details from the report.
+          required: true

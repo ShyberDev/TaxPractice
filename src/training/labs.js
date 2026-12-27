@@ -28,6 +28,8 @@ const LOADERS = {
   'tally-vouchers': () => import('./tutor/labs/tally-vouchers.js'),
   'bank-vouchers': () => import('./tutor/labs/bank-vouchers.js'),
   'painting-final-accounts': () => import('./tutor/labs/painting-final-accounts.js'),
+  'gst-invoice-accounting': () => import('./tutor/labs/gst-invoice-accounting.js'),
+  'depreciation-adjustments': () => import('./tutor/labs/depreciation-adjustments.js'),
 };
 
 export function ensureLabAttempt(labId) {
@@ -79,7 +81,8 @@ const LAB_LEVEL = {
   'gst-exam-problems': 'Advanced', 'gst-registration-drill': 'Beginner',
   'itr-portal-registration': 'Beginner', 'ais-lab': 'Intermediate', 'tds-calculator': 'Beginner',
   'compliance-checker': 'Intermediate', 'tally-vouchers': 'Intermediate', 'bank-vouchers': 'Beginner',
-  'painting-final-accounts': 'Advanced', 'accounting-terms': 'Beginner',
+  'painting-final-accounts': 'Advanced', 'gst-invoice-accounting': 'Intermediate',
+  'depreciation-adjustments': 'Intermediate', 'accounting-terms': 'Beginner',
 };
 const LAB_MONO = {
   'Income Tax': 'IT', 'Capital Gains': 'CG', GST: 'GS', 'TDS & TCS': 'TD',

@@ -1,5 +1,5 @@
 import {
-  state, save, resetAll, exportBackup, importBackup, resetBusinessData, skipStarter,
+  state, save, resetAll, resetBusinessData, skipStarter,
   loginUser, registerUser, logoutUser, currentStudent, DEMO_USER, DEMO_PASSWORD,
 } from './store.js';
 import { scenarioThemeOf } from './scenarios.js';
@@ -15,8 +15,12 @@ import { practiceDataPage } from './training/practice-data.js';
 import { stateOptions, stateCodeOf } from './training/common.js';
 import { sampleDocumentsPage } from './training/sample-documents.js';
 import { rightToKnowPage } from './training/right-to-know.js';
+import { mockExamPage } from './training/mock-exam.js';
+import { classroomPage } from './classroom.js';
 import { pathPage, journeyCardHtml, onboardingBannerHtml } from './training/path.js';
 import { computeProgress } from './progress.js';
+import { confirmDestructive, downloadBackupFile, restoreBackupWithPreview } from './backup.js';
+import { initPwa, syncPwaIndicators, activateUpdateAndReload } from './pwa.js';
 import {
   processDueApprovals, tickCountdowns, fmtCountdown,
 } from './approvals.js';
@@ -38,6 +42,8 @@ const routes = {
   'practice-data': practiceDataPage,
   'sample-documents': sampleDocumentsPage,
   'right-to-know': rightToKnowPage,
+  'mock-exam': mockExamPage,
+  classroom: classroomPage,
   learning: learningPage,
 };
 
@@ -51,6 +57,8 @@ const NAV = [
       { route: 'training', label: 'Practice Labs', ico: 'LX', params: { tab: 'labs' } },
       { route: 'path', label: 'Learning Path', ico: 'LP' },
       { route: 'training', label: 'Question Bank', ico: 'QB', params: { tab: 'quiz' } },
+      { route: 'mock-exam', label: 'Mock Exams', ico: 'ME' },
+      { route: 'classroom', label: 'Classroom', ico: 'CL' },
       { route: 'training', label: 'Training Home', ico: 'TH', params: { tab: 'home' } },
       { route: 'practice-data', label: 'Practice Data', ico: 'PD' },
       { route: 'sample-documents', label: 'Sample Documents', ico: 'SD' },
@@ -142,8 +150,8 @@ function sidebarHtml(route, params) {
     return `<a class="nav-link ${active ? 'active' : ''}" href="${hashFor(item)}" ${active ? 'aria-current="page"' : ''}>
       <span class="nav-ico" aria-hidden="true">${esc(item.ico)}</span>${esc(item.label)}</a>`;
   }).join('');
-  return `<button type="button" class="side-peek" id="sidePeek" aria-label="Show navigation menu" title="Show menu">›</button>
-  <aside class="sidebar" id="sidebar">
+  return `<button type="button" class="side-peek" id="sidePeek" aria-label="Show navigation menu" aria-controls="sidebar" aria-expanded="false" title="Show menu">›</button>
+  <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
     <a class="side-brand" href="#learning"><span class="logo-dot">TP</span> TaxPractice<span class="brand-tag">SaaS</span></a>
     ${NAV.map((section) => {
       const open = section.items.some((item) => isActive(item, route, params));
@@ -178,7 +186,7 @@ function topbarHtml() {
   const pend = pendingApprovalLink();
   const xp = levelInfo(state.gamification?.xp || 0);
   return `<header class="topbar">
-    <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
     <span class="book-chip">${gstin ? `GSTIN ${esc(gstin)}` : 'Practice books'}</span>
     <span class="muted small hide-sm">${esc(state.company.name || 'Practice book')}</span>
     <span class="top-spacer"></span>
@@ -471,48 +479,58 @@ function approvalBanners() {
 function openDataModal() {
   showModal({
     title: 'Practice data',
-    body: `<p class="modal-msg small muted">Everything is stored in this browser only. Download a JSON backup, restore one, reset your practice books or start fresh. <a href="#practice-data">Open Practice Data for the full vault →</a></p>
+    body: `<p class="modal-msg small muted">Everything is stored in this browser only. Download a JSON backup, preview and restore one, reset your practice books or start fresh. <a href="#practice-data">Open Practice Data for the full vault →</a></p>
       <div class="toolbar" style="margin:14px 0">
-        <button class="btn" data-download-backup>Download backup</button>
-        <button class="btn ghost" data-reset-books>Reset practice books (keep study progress)</button>
-        <button class="btn ghost" data-reset-all>Reset all data</button>
+        <button class="btn" type="button" data-download-backup>Download backup</button>
+        <button class="btn ghost" type="button" data-reset-books>Reset practice books (keep study progress)</button>
+        <button class="btn ghost" type="button" data-reset-all>Reset all data</button>
       </div>
       <div class="field"><label for="backupText">Restore from backup JSON</label>
         <textarea id="backupText" rows="6" placeholder="Paste the contents of a backup file here"></textarea>
-        <span class="hint">Or choose a file:</span>
+        <label class="small muted" for="backupFile" style="display:block;margin-top:6px">Or choose a backup file</label>
         <input type="file" id="backupFile" accept=".json,application/json">
       </div>
-      <div class="form-actions"><button class="btn ghost" data-close-modal>Close</button><button class="btn" data-import-backup>Restore backup</button></div>`,
+      <div class="field"><label for="backupPass">Passphrase (only for encrypted backups)</label>
+        <input id="backupPass" type="password" autocomplete="off" placeholder="Leave blank for a plain backup">
+      </div>
+      <div class="form-actions"><button class="btn ghost" type="button" data-close-modal>Close</button><button class="btn" type="button" data-import-backup>Preview &amp; restore backup</button></div>`,
     onMount(m) {
-      $('[data-download-backup]', m).addEventListener('click', () => {
-        const blob = new Blob([exportBackup()], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `taxpractice-backup-${todayISO()}.json`;
-        a.click();
-        URL.revokeObjectURL(a.href);
-        toast('Backup downloaded');
+      $('[data-download-backup]', m).addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const name = await downloadBackupFile();
+          toast(`Backup downloaded (${name})`);
+        } catch (err) {
+          toast(err.message || 'Could not download backup');
+        } finally {
+          btn.disabled = false;
+        }
       });
       $('#backupFile', m).addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (file) $('#backupText', m).value = await file.text();
       });
-      $('[data-import-backup]', m).addEventListener('click', () => {
+      $('[data-import-backup]', m).addEventListener('click', async () => {
+        const text = $('#backupText', m).value;
+        const passphrase = $('#backupPass', m).value;
+        if (!String(text || '').trim()) { toast('Paste backup JSON or choose a backup file first'); return; }
         try {
-          importBackup($('#backupText', m).value);
+          const restored = await restoreBackupWithPreview(text, { passphrase });
+          if (!restored) return;
           closeModal(); toast('Backup restored'); render();
         } catch (err) { toast(err.message || 'Could not restore that backup'); }
       });
       $('[data-reset-books]', m).addEventListener('click', async () => {
-        if (await confirmDialog(
-          'Clear your business profile, books and all training records (including drafts and pending approvals)? Learning Hub ticks and quiz answers stay. This cannot be undone.',
+        if (await confirmDestructive(
+          'Clear your business profile, books and all training records (including drafts and pending approvals)? Learning Hub ticks, quiz answers and mock exam history stay. This cannot be undone.',
           { title: 'Reset practice books?', okText: 'Reset practice books' },
         )) {
           resetBusinessData(); closeModal(); toast('Practice books reset — study progress kept'); render();
         }
       });
       $('[data-reset-all]', m).addEventListener('click', async () => {
-        if (await confirmDialog('Reset every practice record, book and training entry? This cannot be undone.', { okText: 'Reset everything' })) {
+        if (await confirmDestructive('Reset every practice record, book, training entry, study progress, quiz answer, mock exam attempt and classroom assignment? This cannot be undone.', { okText: 'Reset everything', title: 'Reset everything?' })) {
           resetAll(); closeModal(); location.hash = '#dashboard'; render(); toast('Practice data reset');
         }
       });
@@ -563,15 +581,27 @@ document.addEventListener('input', (e) => {
 // ---------------------------------------------------------------------------
 // Shell + router
 // ---------------------------------------------------------------------------
+let activePageCleanup = null;
+
+function runPageCleanup() {
+  const cleanup = activePageCleanup;
+  activePageCleanup = null;
+  if (typeof cleanup === 'function') {
+    try { cleanup(); } catch (err) { console.error(err); }
+  }
+}
+
 function render() {
   pageDirty = false;
+  runPageCleanup();
   hideApprovalNotice();
   if (!approvalTimer) approvalTimer = setInterval(approvalTick, 500);
   const app = $('#app');
   if (!state.session.loggedIn) {
     const page = loginPage();
     app.innerHTML = page.html;
-    page.mount(app);
+    const mounted = page.mount?.(app);
+    activePageCleanup = typeof mounted === 'function' ? mounted : null;
     return;
   }
   // Bring the XP ledger, streaks, missions and badges up to date before pages
@@ -605,28 +635,52 @@ function render() {
     ${sidebarHtml(route, params)}
     <div class="main">
       ${topbarHtml()}
+      <div id="pwaUpdateBanner" class="pwa-banner update-banner" role="status" hidden><span><b>Update ready.</b> A new version of TaxPractice is saved and waiting.</span><button class="btn xs" type="button" data-pwa-reload>Reload to update</button></div>
+      <div id="offlineBanner" class="pwa-banner offline-banner" role="status" hidden><b>Offline.</b> Your practice book keeps working and saves in this browser.</div>
       <main class="content">${page.html}</main>
     </div>
   </div>
   <div id="approval-notice" class="approval-notice" role="status" hidden></div>`;
-  $('#menuBtn')?.addEventListener('click', () => $('#sidebar')?.classList.toggle('open'));
-  $('#sidePeek')?.addEventListener('click', () => $('#sidebar')?.classList.add('open'));
+  const sidebar = $('#sidebar');
+  const menuBtn = $('#menuBtn');
+  const sidePeek = $('#sidePeek');
+  const setSidebarOpen = (open, { focusFirst = false } = {}) => {
+    sidebar?.classList.toggle('open', open);
+    [menuBtn, sidePeek].forEach((b) => b?.setAttribute('aria-expanded', open ? 'true' : 'false'));
+    if (open && focusFirst) sidebar?.querySelector('.nav-link')?.focus({ preventScroll: true });
+  };
+  menuBtn?.addEventListener('click', () => setSidebarOpen(!sidebar?.classList.contains('open'), { focusFirst: true }));
+  sidePeek?.addEventListener('click', () => setSidebarOpen(true, { focusFirst: true }));
   $('#logoutBtn')?.addEventListener('click', () => {
     logoutUser();
     history.replaceState(null, '', location.pathname + location.search);
     render(); toast('Logged out — your work is saved to your student account');
   });
   $('#dataBtn')?.addEventListener('click', openDataModal);
-  $$('.nav-link', app).forEach((a) => a.addEventListener('click', () => $('#sidebar')?.classList.remove('open')));
-  page.mount?.(app);
+  $('[data-pwa-reload]', app)?.addEventListener('click', activateUpdateAndReload);
+  $$('.nav-link', app).forEach((a) => a.addEventListener('click', () => setSidebarOpen(false)));
+  const mounted = page.mount?.(app);
+  activePageCleanup = typeof mounted === 'function' ? mounted : (typeof page.cleanup === 'function' ? page.cleanup : null);
+  syncPwaIndicators();
   window.scrollTo(0, 0);
 }
 
 window.addEventListener('hashchange', () => { closeModal(); render(); });
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if ($('#modal-root')?.innerHTML) { closeModal(); return; }
+  const sidebar = $('#sidebar');
+  if (sidebar?.classList.contains('open')) {
+    sidebar.classList.remove('open');
+    $('#menuBtn')?.setAttribute('aria-expanded', 'false');
+    $('#sidePeek')?.setAttribute('aria-expanded', 'false');
+    $('#menuBtn')?.focus({ preventScroll: true });
+  }
+});
 
 // Applications whose timer already ran out while the page was closed are
 // settled on start-up; everything else is handled by approvalTick().
 const bootDone = state.session.loggedIn ? processDueApprovals() : [];
+initPwa();
 render();
 if (bootDone.length) toast(bootDone.map((d) => d.message).join(' · '));

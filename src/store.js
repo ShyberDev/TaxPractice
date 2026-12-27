@@ -1,10 +1,17 @@
 import { todayISO } from './calc.js';
 import { buildScenario, scenarioById } from './scenarios.js';
 import { emptyGamification, normalizeGamification, syncGamification } from './gamification.js';
+import { normalizeMockExams } from './training/mock-data.js';
+import { normalizeClassroom } from './classroom-data.js';
 
 const KEY = 'taxpractice.state.v1';
 const ACCOUNTS_KEY = 'taxpractice.accounts.v1';
 const ACTIVE_KEY = 'taxpractice.session.v1';
+
+// Format version written into every exported backup. Version 1 backups had no
+// schemaVersion and are accepted and migrated through mergeDefaults(); backups
+// from a newer format are refused so newer data is never silently truncated.
+export const SCHEMA_VERSION = 2;
 
 export const DEMO_USER = 'SHYAMSAI';
 export const DEMO_PASSWORD = 'demo123';
@@ -77,12 +84,16 @@ function freshTraining() {
 
 export function defaultState(userId = DEMO_USER, name = DEMO_NAME) {
   const out = {
+    schemaVersion: SCHEMA_VERSION,
+    lastBackupAt: '',
     session: { loggedIn: false, userId, name },
     setup: { ...EMPTY_SETUP },
     company: freshCompanyFor(userId, name),
     quiz: { answered: {}, sessions: [] },
     learn: { learned: {}, checks: {}, lastTopic: '' },
     labs: { attempts: {} },
+    mockExams: { active: null, attempts: [] },
+    classroom: { assignments: [] },
     gamification: emptyGamification(),
     training: freshTraining(),
   };
@@ -120,12 +131,16 @@ function normalizeSetup(raw) {
 function mergeDefaults(base, saved) {
   if (!saved || typeof saved !== 'object') return base;
   const out = { ...base, ...saved };
+  out.schemaVersion = SCHEMA_VERSION;
+  out.lastBackupAt = asString(saved.lastBackupAt);
   out.session = { ...base.session, ...plainObject(saved.session) };
   out.setup = normalizeSetup(saved.setup);
   out.company = { ...base.company, ...plainObject(saved.company) };
   out.quiz = { ...base.quiz, ...plainObject(saved.quiz), answered: { ...plainObject(saved.quiz?.answered) }, sessions: Array.isArray(saved.quiz?.sessions) ? saved.quiz.sessions : [] };
   out.learn = { ...base.learn, ...plainObject(saved.learn), learned: { ...plainObject(saved.learn?.learned) }, checks: { ...plainObject(saved.learn?.checks) } };
   out.labs = normalizeLabs(saved.labs);
+  out.mockExams = normalizeMockExams(saved.mockExams);
+  out.classroom = normalizeClassroom(saved.classroom);
   out.gamification = normalizeGamification(saved.gamification);
   out.training = { ...base.training, ...plainObject(saved.training) };
   out.training.gstReturns = { ...base.training.gstReturns, ...plainObject(saved.training?.gstReturns) };
@@ -386,9 +401,67 @@ export function exportBackup() {
   return JSON.stringify(state, null, 2);
 }
 
+function parseBackupText(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(text ?? ''));
+  } catch {
+    throw new Error('That backup is not valid JSON — paste the whole backup file and try again');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Not a valid practice backup file');
+  }
+  if (!parsed.company || typeof parsed.company !== 'object' || Array.isArray(parsed.company)) {
+    throw new Error('Not a valid practice backup file (missing business profile)');
+  }
+  const rawVersion = parsed.schemaVersion;
+  let schemaVersion = 1;
+  if (rawVersion !== undefined && rawVersion !== null && rawVersion !== '') {
+    if (!Number.isInteger(rawVersion) || rawVersion < 1) {
+      throw new Error('Not a valid practice backup file (unknown format version)');
+    }
+    schemaVersion = rawVersion;
+  }
+  if (schemaVersion > SCHEMA_VERSION) {
+    throw new Error(`This backup uses a newer format (v${schemaVersion}). This app supports up to v${SCHEMA_VERSION} — update TaxPractice before restoring it.`);
+  }
+  return { parsed, schemaVersion, legacy: schemaVersion < SCHEMA_VERSION };
+}
+
+// Validates a backup and returns a read-only preview summary. Never changes
+// the current state, so the UI can confirm before replacing anything.
+export function inspectBackup(text) {
+  const { parsed, schemaVersion, legacy } = parseBackupText(text);
+  const t = plainObject(parsed.training);
+  const quiz = plainObject(parsed.quiz);
+  const learn = plainObject(parsed.learn);
+  const gamification = plainObject(parsed.gamification);
+  const session = plainObject(parsed.session);
+  const count = (v) => (Array.isArray(v) ? v.length : 0);
+  return {
+    schemaVersion,
+    legacy,
+    student: asString(session.name) || asString(session.userId) || '—',
+    studentId: asString(session.userId),
+    lastBackupAt: asString(parsed.lastBackupAt),
+    counts: {
+      invoices: count(parsed.invoices),
+      purchases: count(parsed.purchases),
+      contacts: count(parsed.contacts),
+      tickets: count(parsed.tickets),
+      gstApplications: count(t.gstApplications),
+      itrs: count(t.itrs),
+      guidesStudied: Object.keys(plainObject(learn.learned)).length,
+      quizAnswers: Object.keys(plainObject(quiz.answered)).length,
+      xp: Number(gamification.xp) || 0,
+      mockAttempts: count(parsed.mockExams?.attempts),
+      classroomAssignments: count(parsed.classroom?.assignments),
+    },
+  };
+}
+
 export function importBackup(text) {
-  const parsed = JSON.parse(text);
-  if (!parsed || typeof parsed !== 'object' || !parsed.company) throw new Error('Not a valid practice backup file');
+  const { parsed } = parseBackupText(text);
   const { userId, name } = currentStudent();
   const loggedIn = state.session.loggedIn;
   const merged = mergeDefaults(defaultState(userId, name), parsed);
@@ -397,6 +470,16 @@ export function importBackup(text) {
   merged.session.name = name;
   applyState(merged);
   save();
+}
+
+// Marks a successful backup export in the saved state so the reminder can show
+// when the last backup was taken.
+export function recordBackup(atISO = new Date().toISOString()) {
+  const candidate = asString(atISO);
+  const at = candidate && Number.isFinite(Date.parse(candidate)) ? candidate : new Date().toISOString();
+  state.lastBackupAt = at;
+  save();
+  return at;
 }
 
 let seq = 1;

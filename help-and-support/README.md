@@ -17,11 +17,18 @@ This folder is the shared place for TaxPractice learners to report problems, add
 
 The website is offline and cannot write directly to GitHub. The download-and-upload step is needed because GitHub Pages cannot save files from a browser into the repository.
 
+## Copy, bundle and issue templates
+
+- **Copy TXT:** open a saved ticket from **Your tickets and contributions** with **View**, then press **Copy TXT** to copy the same contribution text to the clipboard. Paste it into a new GitHub issue if you prefer not to upload a file.
+- **Contribution bundle:** press **Download contribution bundle (JSON)** on Help & Support to get one file containing the CSV and every ticket TXT with file names and upload instructions. Attach the bundle or its individual files to a GitHub issue or pull request.
+- **Issue templates:** the repository's `.github/ISSUE_TEMPLATE/` folder has forms for **Add a real-world case or correction** and **Report a website problem or suggestion**. They ask for the same anonymised details as a ticket. Never include real client names, PAN, Aadhaar, bank details, phone numbers or private documents.
+
 ## Files in this folder
 
 - `README.md` — this guide.
 - `issues-log.csv` — shared Excel-compatible issue and case register. One row per ticket.
 - `submission-template.txt` — blank text template if you want to write a case by hand.
+- `.github/ISSUE_TEMPLATE/` (in the repository root) — GitHub issue forms for case contributions and website problems.
 
 ## CSV columns
 

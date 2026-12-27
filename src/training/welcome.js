@@ -4,7 +4,8 @@
 
 import { state, startScenario, skipStarter } from '../store.js';
 import { SCENARIOS, scenarioById, hasStoredData } from '../scenarios.js';
-import { esc, $, $$, confirmDialog, toast } from '../ui.js';
+import { esc, $, $$, toast } from '../ui.js';
+import { confirmDestructive } from '../backup.js';
 import { TRAINING_BANNER, go } from './common.js';
 
 // Shared confirmation + load helper used by both #welcome and Practice Data.
@@ -15,8 +16,8 @@ export async function confirmAndStartScenario(id) {
     return null;
   }
   if (hasStoredData(state)) {
-    const ok = await confirmDialog(
-      `Replace practice data with “${meta.title}”? Your business profile, books and training records will be replaced. Learning Hub ticks and quiz answers are kept.`,
+    const ok = await confirmDestructive(
+      `Replace practice data with “${meta.title}”? Your business profile, books and training records will be replaced. Learning Hub ticks, quiz answers and mock exam history are kept.`,
       { title: 'Replace practice data with this starter?', okText: 'Load starter' },
     );
     if (!ok) return null;
