@@ -7,10 +7,11 @@ import {
   GLOSSARY_TERMS, glossarySearch, glossaryGroups,
 } from './learn-data.js';
 import { QUIZ_PAPERS, paperById } from './quiz-data.js';
-import { guideTitle, glossaryTerm, uiText, normalizeLang, languageNative, isEnglish } from '../i18n.js';
+import { guideTitle, glossaryTerm, uiText, normalizeLang, languageNative, isEnglish, langAttrs } from '../i18n.js';
 
 const lang = () => normalizeLang(state.lang);
 const L = (key, vars) => uiText(key, lang(), vars);
+const A = () => langAttrs(lang());
 
 function ensureLearn() {
   ensureArrays();
@@ -28,7 +29,7 @@ function topicCard(t, learned) {
       <span class="badge">${esc(t.category)}</span>
       ${learned ? `<span class="badge ok">${esc(L('card.studied'))}</span>` : ''}
     </div>
-    <h3><a href="#training?tab=learn&topic=${esc(t.id)}">${esc(title)}</a></h3>
+    <h3><a href="#training?tab=learn&topic=${esc(t.id)}"${A()}>${esc(title)}</a></h3>
     ${showEnglish ? `<div class="small muted topic-en-title">${esc(t.title)}</div>` : ''}
     <p class="small muted topic-summary">${esc(t.summary)}</p>
     <div class="topic-meta small muted">
@@ -62,7 +63,7 @@ function hubPage(params) {
     <div class="learn-hero">
       <div>
         <div class="eyebrow">${esc(L('hub.eyebrow', { n: LEARN_TOPICS.length }))}</div>
-        <h2>${esc(L('hub.title'))}</h2>
+        <h2${A()}>${esc(L('hub.title'))}</h2>
         <p>${esc(L('hub.intro'))}</p>
       </div>
       <div class="learn-progress-card">
@@ -294,14 +295,14 @@ function detailPage(params, t) {
 
         ${related.length ? `<div class="card">
           <h3 style="margin-bottom:8px">${esc(L('detail.moreIn', { cat: t.category }))}</h3>
-          <div class="related-list">${related.map((r) => `<a href="#training?tab=learn&topic=${esc(r.id)}"><span aria-hidden="true">${esc(r.icon)}</span>${esc(guideTitle(r, lang()))}</a>`).join('')}</div>
+          <div class="related-list">${related.map((r) => `<a href="#training?tab=learn&topic=${esc(r.id)}"${A()}><span aria-hidden="true">${esc(r.icon)}</span>${esc(guideTitle(r, lang()))}</a>`).join('')}</div>
         </div>` : ''}
       </div>
     </div>
 
     <p class="muted small" style="margin-top:14px">Study note — verify all rates, limits and forms with the current law and official notifications. Training simulation only: never use real portal credentials here.</p>`;
 
-  return trainingShell(params, title, body, { active: 'learn' });
+  return trainingShell(params, title, body, { active: 'learn', titleAttrs: A() });
 }
 
 function mountDetail(root, t) {
@@ -335,7 +336,7 @@ function glossaryCardHtml(term) {
   const name = glossaryTerm(term, lang());
   const showEnglish = !isEnglish(lang()) && name !== term.term;
   return `<article class="glossary-card" data-term="${esc(term.id)}">
-    <div class="glossary-head"><div><h3>${esc(name)}</h3>${showEnglish ? `<div class="small muted" data-term-en>${esc(term.term)}</div>` : ''}</div><span class="badge">${esc(term.group)}</span></div>
+    <div class="glossary-head"><div><h3${A()}>${esc(name)}</h3>${showEnglish ? `<div class="small muted" data-term-en>${esc(term.term)}</div>` : ''}</div><span class="badge">${esc(term.group)}</span></div>
     <p>${esc(term.definition)}</p>
     <div class="glossary-example"><b>${esc(L('glossary.example'))}</b> ${esc(term.example)}</div>
     <div class="small muted"><b>${esc(L('glossary.doubleEntry'))}</b> ${esc(term.doubleEntry)}</div>
@@ -346,7 +347,7 @@ function glossaryView(params) {
   const groups = glossaryGroups();
   const body = `
     <div class="page-head" style="margin-bottom:12px">
-      <div><div class="muted small">Learning Hub › Accounting glossary</div><h2>${esc(L('glossary.title'))}</h2>
+      <div><div class="muted small">Learning Hub › Accounting glossary</div><h2${A()}>${esc(L('glossary.title'))}</h2>
       <p class="small muted">${esc(L('glossary.intro', { n: GLOSSARY_TERMS.length }))}</p></div>
       <div class="toolbar"><a class="btn ghost" href="#training?tab=learn">${esc(L('detail.allGuides'))}</a></div>
     </div>

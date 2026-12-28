@@ -3,7 +3,7 @@
 // Paths are relative to this file so the same worker works at a domain root
 // and under the GitHub Pages project path. Bump CACHE_VERSION on releases.
 
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const CACHE_PREFIX = 'taxpractice-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const SCOPE_URL = new URL('./', self.location).href;

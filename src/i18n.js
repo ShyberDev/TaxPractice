@@ -41,6 +41,14 @@ export function languageNative(lang) {
   return languageInfo(lang).native;
 }
 
+// Attributes for a translated heading. They mark the language for screen
+// readers and set the text direction (Urdu reads right to left).
+export function langAttrs(lang) {
+  const code = normalizeLang(lang);
+  if (code === DEFAULT_LANG) return '';
+  return ` lang="${code}" dir="${code === 'ur' ? 'rtl' : 'ltr'}"`;
+}
+
 // English labels for headings. Each non-English pack in src/i18n/ supplies the
 // same keys in its own language. %name% placeholders are filled by uiText().
 export const UI_TEXT = {

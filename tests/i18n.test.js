@@ -120,6 +120,20 @@ test('every language pack covers all guide titles, glossary terms and headings i
   }
 });
 
+test('translated headings carry language and direction attributes', () => {
+  assert.equal(i18n.langAttrs('en'), '');
+  assert.equal(i18n.langAttrs('te'), ' lang="te" dir="ltr"');
+  assert.equal(i18n.langAttrs('hi'), ' lang="hi" dir="ltr"');
+  assert.equal(i18n.langAttrs('ur'), ' lang="ur" dir="rtl"');
+  assert.equal(i18n.langAttrs('fr'), '');
+  const learnSrc = read('src/training/learn.js');
+  assert.match(learnSrc, /langAttrs\(/);
+  assert.match(learnSrc, /titleAttrs: A\(\)/);
+  const commonSrc = read('src/training/common.js');
+  assert.match(commonSrc, /titleAttrs = ''/);
+  assert.match(commonSrc, /<h1\$\{titleAttrs\}>/);
+});
+
 test('ensureLangPack loads a pack on demand and the helpers use it', async () => {
   const topic = learn.LEARN_TOPICS[0];
   const term = learn.GLOSSARY_TERMS[0];

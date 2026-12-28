@@ -236,7 +236,7 @@ export function portalOfTab(tab) {
   return { portal: PORTALS.home, theme: 'theme-home' };
 }
 
-export function trainingShell(params, title, body, { active, wide = false, showTabs = true } = {}) {
+export function trainingShell(params, title, body, { active, wide = false, showTabs = true, titleAttrs = '' } = {}) {
   const act = active || trainingTabOf(params);
   const { portal, theme } = portalOfTab(act);
   return `<div class="portal-wrap ${theme}">
@@ -247,7 +247,7 @@ export function trainingShell(params, title, body, { active, wide = false, showT
     </div>
     <div class="page-head">
       <div><div class="muted small" style="font-weight:600;color:var(--brand);text-transform:uppercase;letter-spacing:.1em;font-size:11px">Training module</div>
-        <h1>${esc(title)}</h1></div>
+        <h1${titleAttrs}>${esc(title)}</h1></div>
       <div class="toolbar"><a class="btn sm ghost" href="#dashboard">← Dashboard</a><a class="btn sm ghost" href="#training?tab=home">Training Home</a></div>
     </div>
     <div class="training-banner"><b>TRAINING ONLY.</b> ${esc(TRAINING_BANNER.replace('TRAINING ONLY. ', ''))}</div>
