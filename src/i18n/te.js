@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'ఉదాహరణ:',
     'glossary.doubleEntry': 'డబుల్ ఎంట్రీ:',
     'glossary.langNote': 'పదాల పేర్లు %language% లో చూపబడ్డాయి. నిర్వచనాలు మరియు ఉదాహరణలు ఆంగ్ల అధ్యయన నోట్స్‌లో ఉంటాయి.',
+    'app.langLabel': 'గైడ్ భాషను ఎంచుకోండి',
+    'app.langTitle': 'గైడ్ శీర్షికలు మరియు పదజాలం పదాల భాషను మార్చండి',
   },
 };

@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'ଉଦାହରଣ:',
     'glossary.doubleEntry': 'ଦ୍ୱୈତ ପ୍ରବିଷ୍ଟି:',
     'glossary.langNote': 'ଶବ୍ଦର ନାମ %language% ରେ ଦେଖାଯାଇଛି। ସଂଜ୍ଞା ଏବଂ ଉଦାହରଣ ଇଂରାଜୀ ଅଧ୍ୟୟନ ନୋଟ୍‌ରେ ଅଛି।',
+    'app.langLabel': 'ଗାଇଡ୍ ଭାଷା ବାଛନ୍ତୁ',
+    'app.langTitle': 'ଗାଇଡ୍ ଶୀର୍ଷକ ଏବଂ ଶବ୍ଦକୋଷ ଶବ୍ଦର ଭାଷା ବଦଳାନ୍ତୁ',
   },
 };

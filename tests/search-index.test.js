@@ -50,6 +50,27 @@ test('searchContent ranks title hits and requires every query word', () => {
   assert.ok(search.searchContent('zzzz-no-such-study-item', { index }).length === 0);
 });
 
+test('search index uses the selected language for guide and glossary titles', async () => {
+  const i18n = await import('../src/i18n.js');
+  assert.equal(await i18n.ensureLangPack('te'), true);
+  const te = (await import('../src/i18n/te.js')).default;
+  const index = search.buildSearchIndex('te');
+  const guide = index.find((item) => item.kind === 'Guide' && item.id === learn.LEARN_TOPICS[0].id);
+  assert.equal(guide.title, te.guideTitles[learn.LEARN_TOPICS[0].id]);
+  const term = learn.GLOSSARY_TERMS.find((t) => te.glossaryTerms[t.id]?.includes(' ')) || learn.GLOSSARY_TERMS[0];
+  const glossary = index.find((item) => item.kind === 'Glossary' && item.id === term.id);
+  assert.equal(glossary.title, te.glossaryTerms[term.id]);
+  assert.ok(guide.text.includes(learn.LEARN_TOPICS[0].title), 'English title stays searchable');
+  const cached = search.getSearchIndex('te');
+  assert.equal(search.getSearchIndex('te'), cached, 'one cached index per language');
+  assert.notEqual(cached, search.getSearchIndex('en'));
+  const teTitle = te.guideTitles[learn.LEARN_TOPICS[0].id];
+  assert.ok(search.searchContent(teTitle, { index: cached }).some((r) => r.id === learn.LEARN_TOPICS[0].id), 'Telugu title finds the guide');
+  const dialog = read('src/global-search.js');
+  assert.match(dialog, /getSearchIndex\(lang\)/);
+  assert.match(dialog, /langAttrs\(lang\)/);
+});
+
 test('global search dialog loads the index on demand and is wired in the top bar', () => {
   const app = read('src/app.js');
   const dialog = read('src/global-search.js');

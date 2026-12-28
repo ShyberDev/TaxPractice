@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'উদাহরণ:',
     'glossary.doubleEntry': 'দ্বৈত এন্ট্রি:',
     'glossary.langNote': 'শব্দের নাম %language%-এ দেখানো হয়েছে। সংজ্ঞা ও উদাহরণ ইংরেজি অধ্যয়ন নোটে আছে।',
+    'app.langLabel': 'গাইডের ভাষা বাছুন',
+    'app.langTitle': 'গাইড শিরোনাম ও শব্দকোষের শব্দের ভাষা বদলান',
   },
 };

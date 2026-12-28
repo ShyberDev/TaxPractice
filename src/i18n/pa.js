@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'ਉਦਾਹਰਨ:',
     'glossary.doubleEntry': 'ਦੋਹਰੀ ਐਂਟਰੀ:',
     'glossary.langNote': 'ਸ਼ਬਦਾਂ ਦੇ ਨਾਮ %language% ਵਿੱਚ ਦਿਖਾਏ ਗਏ ਹਨ। ਪਰਿਭਾਸ਼ਾਵਾਂ ਅਤੇ ਉਦਾਹਰਨਾਂ ਅੰਗਰੇਜ਼ੀ ਅਧਿਐਨ ਨੋਟਸ ਵਿੱਚ ਹਨ।',
+    'app.langLabel': 'ਗਾਈਡ ਭਾਸ਼ਾ ਚੁਣੋ',
+    'app.langTitle': 'ਗਾਈਡ ਸਿਰਲੇਖਾਂ ਅਤੇ ਸ਼ਬਦਕੋਸ਼ ਸ਼ਬਦਾਂ ਦੀ ਭਾਸ਼ਾ ਬਦਲੋ',
   },
 };

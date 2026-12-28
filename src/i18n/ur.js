@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'مثال:',
     'glossary.doubleEntry': 'دوہری اندراج:',
     'glossary.langNote': 'اصطلاحات کے نام %language% میں دکھائے گئے ہیں۔ تعریفیں اور مثالیں انگریزی مطالعاتی نوٹس میں ہیں۔',
+    'app.langLabel': 'گائیڈ کی زبان منتخب کریں',
+    'app.langTitle': 'گائیڈ کی سرخیوں اور فرہنگ کے الفاظ کی زبان تبدیل کریں',
   },
 };

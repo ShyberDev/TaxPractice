@@ -1,6 +1,6 @@
 {
   "name": "tax-practice-platform",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Offline-friendly practice platform for GST, Income Tax, TDS, PF/ESI and accounting.",

@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'উদাহৰণ:',
     'glossary.doubleEntry': 'দ্বৈত এণ্ট্ৰী:',
     'glossary.langNote': 'শব্দৰ নাম %language% ত দেখুওৱা হৈছে। সংজ্ঞা আৰু উদাহৰণ ইংৰাজী অধ্যয়ন টোকাত আছে।',
+    'app.langLabel': 'গাইডৰ ভাষা বাছনি কৰক',
+    'app.langTitle': 'গাইড শিৰোনাম আৰু শব্দকোষৰ শব্দৰ ভাষা সলনি কৰক',
   },
 };

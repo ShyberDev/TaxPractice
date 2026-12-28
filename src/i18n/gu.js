@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'ઉદાહરણ:',
     'glossary.doubleEntry': 'બેવડી એન્ટ્રી:',
     'glossary.langNote': 'શબ્દોનાં નામ %language% માં દેખાય છે. વ્યાખ્યાઓ અને ઉદાહરણો અંગ્રેજી અભ્યાસ નોંધોમાં છે.',
+    'app.langLabel': 'ગાઇડ ભાષા પસંદ કરો',
+    'app.langTitle': 'ગાઇડ શીર્ષકો અને શબ્દકોશના શબ્દોની ભાષા બદલો',
   },
 };

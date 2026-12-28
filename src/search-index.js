@@ -7,6 +7,7 @@ import { LEARN_TOPICS, GLOSSARY_TERMS } from './training/learn-data.js';
 import { REAL_CASES, LEGAL_TERMS } from './training/right-to-know.js';
 import { LABS } from './training/tutor/labs/catalog.js';
 import { QUIZ_QUESTIONS } from './training/quiz-data.js';
+import { normalizeLang, guideTitle, glossaryTerm } from './i18n.js';
 
 export const SEARCH_KINDS = ['Guide', 'Glossary', 'Lab', 'Question', 'Legal term', 'Case'];
 
@@ -14,25 +15,30 @@ function clean(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim();
 }
 
-export function buildSearchIndex() {
+// Build the index for one language. Guide titles and glossary term names use
+// the loaded language pack; the English title stays in the searchable text.
+export function buildSearchIndex(lang = 'en') {
+  const code = normalizeLang(lang);
   const items = [];
   for (const t of LEARN_TOPICS) {
+    const title = clean(guideTitle(t, code));
     items.push({
       kind: 'Guide',
       id: t.id,
-      title: clean(t.title),
+      title,
       sub: clean(t.category),
-      text: clean([t.title, t.summary, t.category, t.level, ...(t.tags || [])].join(' ')),
+      text: clean([title, t.title, t.summary, t.category, t.level, ...(t.tags || [])].join(' ')),
       href: `#training?tab=learn&topic=${encodeURIComponent(t.id)}`,
     });
   }
   for (const t of GLOSSARY_TERMS) {
+    const title = clean(glossaryTerm(t, code));
     items.push({
       kind: 'Glossary',
       id: t.id,
-      title: clean(t.term),
+      title,
       sub: clean(t.group && t.group !== '—' ? t.group : 'Accounting term'),
-      text: clean([t.term, t.definition, t.example, t.group, ...(t.tags || [])].join(' ')),
+      text: clean([title, t.term, t.definition, t.example, t.group, ...(t.tags || [])].join(' ')),
       href: '#training?tab=learn&view=glossary',
     });
   }
@@ -79,11 +85,12 @@ export function buildSearchIndex() {
   return items;
 }
 
-let cachedIndex = null;
+const indexCache = new Map();
 
-export function getSearchIndex() {
-  if (!cachedIndex) cachedIndex = buildSearchIndex();
-  return cachedIndex;
+export function getSearchIndex(lang = 'en') {
+  const code = normalizeLang(lang);
+  if (!indexCache.has(code)) indexCache.set(code, buildSearchIndex(code));
+  return indexCache.get(code);
 }
 
 // Ranked keyword search: every query word must appear in title or text.

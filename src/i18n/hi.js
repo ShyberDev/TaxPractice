@@ -153,5 +153,7 @@ export default {
     'glossary.example': 'उदाहरण:',
     'glossary.doubleEntry': 'दोहरी प्रविष्टि:',
     'glossary.langNote': 'शब्दों के नाम %language% में हैं। परिभाषा और उदाहरण अंग्रेज़ी अध्ययन नोट्स में हैं।',
+    'app.langLabel': 'गाइड भाषा चुनें',
+    'app.langTitle': 'गाइड शीर्षक और शब्दावली शब्दों की भाषा बदलें',
   },
 };

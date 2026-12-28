@@ -102,6 +102,8 @@ export const UI_TEXT = {
   'glossary.example': { en: 'Example:' },
   'glossary.doubleEntry': { en: 'Double entry:' },
   'glossary.langNote': { en: 'Term names are shown in %language%. Definitions and examples stay in English study notes.' },
+  'app.langLabel': { en: 'Choose guide language' },
+  'app.langTitle': { en: 'Change the language of guide headings and glossary terms' },
 };
 
 const PACKS = new Map();

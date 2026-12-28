@@ -9,7 +9,7 @@ import { computeProfitLoss, itemStock } from './reports.js';
 import { stateOptions, stateCodeOf, trainingTabOf } from './training/common.js';
 import { pathPage, journeyCardHtml, onboardingBannerHtml } from './training/path.js';
 import { computeProgress } from './progress.js';
-import { LANGUAGES, normalizeLang, ensureLangPack, languageNative, languageName } from './i18n.js';
+import { LANGUAGES, normalizeLang, ensureLangPack, languageNative, languageName, uiText } from './i18n.js';
 import { confirmDestructive, downloadBackupFile, restoreBackupWithPreview } from './backup.js';
 import { initPwa, syncPwaIndicators, activateUpdateAndReload } from './pwa.js';
 import {
@@ -195,7 +195,7 @@ function topbarHtml() {
     <a class="xp-chip" href="#learning" title="Open your learning command center"><span class="xp-chip-mono" aria-hidden="true">XP</span><b>${xp.xp.toLocaleString('en-IN')}</b><span class="xp-chip-lv">Lv ${xp.level}</span></a>
     ${pend ? `<a class="approval-chip" href="${pend.href}" title="Auto-approval in progress — click to view"><span class="timer-ico" aria-hidden="true">◷</span>${esc(pend.label)} <b data-countdown-to="${pend.dueAt}">${fmtCountdown(pend.dueAt - Date.now())}</b></a>` : ''}
     <button class="btn sm ghost" id="searchBtn" type="button" aria-label="Search all study content" title="Search guides, glossary, labs, questions, cases and terms">Search</button>
-    <select class="lang-select" id="langSelect" data-lang="${esc(normalizeLang(state.lang))}" aria-label="Choose guide language" title="Change the language of guide headings and glossary terms">${LANGUAGES.map((l) => `<option value="${l.code}"${l.code === normalizeLang(state.lang) ? ' selected' : ''}>${esc(l.native)}</option>`).join('')}</select>
+    <select class="lang-select" id="langSelect" data-lang="${esc(normalizeLang(state.lang))}" aria-label="${esc(uiText('app.langLabel', state.lang))}" title="${esc(uiText('app.langTitle', state.lang))}">${LANGUAGES.map((l) => `<option value="${l.code}"${l.code === normalizeLang(state.lang) ? ' selected' : ''}>${esc(l.native)}</option>`).join('')}</select>
     <button class="btn sm ghost" id="dataBtn" title="Backup, restore or reset your practice data">Data</button>
     <span class="user-chip"><span class="avatar">${esc(initials)}</span><span class="hide-sm"><b>${esc(me.name)}</b> · ${esc(me.userId)}</span></span>
     <button class="btn sm ghost" id="logoutBtn">Logout</button>
