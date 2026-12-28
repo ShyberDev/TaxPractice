@@ -18,3 +18,5 @@ test-results/
 # Branded PWA icons are generated artwork, not raw exercise material.
 !icons/icon-192.png
 !icons/icon-512.png
+
+.cache/

@@ -9,6 +9,9 @@ import { LABS, CATEGORIES, labById } from './tutor/labs/catalog.js';
 import { labSummary, caseScore, answersMatch, isLabCompleted, labMarkCompleted } from './lab-progress.js';
 import { GLOSSARY_TERMS, glossarySearch, glossaryGroups } from './learn-data.js';
 import { XP_RULES } from '../gamification.js';
+import { labContent, normalizeLang } from '../i18n.js';
+
+const lang = () => normalizeLang(state.lang);
 
 const LOADERS = {
   'itr1-cases': () => import('./tutor/labs/itr1-cases.js'),
@@ -103,6 +106,7 @@ function labXpHint(l) {
 }
 function labCardHtml(l) {
   const s = labSummary(l, state.labs.attempts[l.id]);
+  const lc = labContent(l, lang());
   const level = labLevel(l.id);
   const pct = s.completed ? 100 : s.started ? 45 : 0;
   return `<a class="lab-card tone-${esc(LAB_TONE[l.category] || 'azure')}" data-lab-card="${esc(l.id)}" data-cat="${esc(l.category)}" data-lab-level="${esc(level)}" href="#training?tab=labs&lab=${encodeURIComponent(l.id)}">
@@ -111,10 +115,10 @@ function labCardHtml(l) {
       <span class="lab-level-chip level-${esc(level.toLowerCase())}">${esc(level)}</span>
       <span class="badge ${s.completed ? 'ok' : s.started ? 'warn' : ''}">${esc(s.label)}</span>
     </div>
-    <div class="lab-card-cat small muted">${esc(l.category)} · ${esc(l.type)}</div>
-    <h3>${esc(l.title)}</h3>
-    <p class="small muted">${esc(l.description)}</p>
-    <div class="lab-card-meta small muted"><span>${esc(l.sourceCount)}</span><span>·</span><span>${l.minutes} min</span></div>
+    <div class="lab-card-cat small muted">${esc(l.category)} · ${esc(lc.type)}</div>
+    <h3>${esc(lc.title)}</h3>
+    <p class="small muted">${esc(lc.description)}</p>
+    <div class="lab-card-meta small muted"><span>${esc(lc.sourceCount)}</span><span>·</span><span>${l.minutes} min</span></div>
     <div class="meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
     <div class="lab-card-foot"><span class="lab-xp">${esc(labXpHint(l))}</span><span class="lab-open">Open lab →</span></div>
   </a>`;
@@ -159,7 +163,13 @@ function catalogueHtml() {
       let level = 'All';
       const paint = () => {
         const q = input.value.trim().toLowerCase();
-        const list = LABS.filter((l) => (cat === 'All' || l.category === cat) && (level === 'All' || labLevel(l.id) === level) && (!q || [l.title, l.description, l.category, l.type, l.id].join(' ').toLowerCase().includes(q)));
+        const list = LABS.filter((l) => {
+          if (cat !== 'All' && l.category !== cat) return false;
+          if (level !== 'All' && labLevel(l.id) !== level) return false;
+          if (!q) return true;
+          const lc = labContent(l, lang());
+          return [l.title, l.description, lc.title, lc.description, l.category, l.type, l.id].join(' ').toLowerCase().includes(q);
+        });
         grid.innerHTML = list.length ? list.map(labCardHtml).join('')
           : `<div class="empty" style="grid-column:1/-1"><p>No lab matches your search.</p><button type="button" class="btn sm ghost" data-clear-lab-filter>Clear filters</button></div>`;
         if (count) count.textContent = `${list.length} of ${LABS.length} labs shown`;
@@ -772,12 +782,13 @@ function renderStatement(body, lab, data, attempt) {
 // ---------------------------------------------------------------------------
 function labShell(params, lab, attempt) {
   const s = labSummary(lab, attempt);
+  const lc = labContent(lab, lang());
   return `<div class="page-head" style="margin-bottom:12px">
-      <div><div class="muted small">Practice Labs › ${esc(lab.category)}</div><h2>${esc(lab.title)}</h2>
-        <div class="topic-meta small muted"><span class="badge">${esc(lab.category)}</span><span class="lab-level-chip level-${esc(labLevel(lab.id).toLowerCase())}">${esc(labLevel(lab.id))}</span><span class="badge">${esc(lab.type)}</span><span>${lab.minutes} min</span><span class="badge ${s.completed ? 'ok' : ''}">${esc(s.label)}</span></div></div>
+      <div><div class="muted small">Practice Labs › ${esc(lab.category)}</div><h2>${esc(lc.title)}</h2>
+        <div class="topic-meta small muted"><span class="badge">${esc(lab.category)}</span><span class="lab-level-chip level-${esc(labLevel(lab.id).toLowerCase())}">${esc(labLevel(lab.id))}</span><span class="badge">${esc(lc.type)}</span><span>${lab.minutes} min</span><span class="badge ${s.completed ? 'ok' : ''}">${esc(s.label)}</span></div></div>
       <div class="toolbar"><a class="btn ghost" href="#training?tab=labs">← All labs</a><button type="button" class="btn sm ghost" data-reset-lab>Reset lab</button></div>
     </div>
-    <div class="card"><p style="margin:0 0 4px">${esc(lab.description)}</p><div class="small muted">${esc(lab.sourceNote || '')}</div></div>
+    <div class="card"><p style="margin:0 0 4px">${esc(lc.description)}</p><div class="small muted">${esc(lab.sourceNote || '')}</div></div>
     <div id="lab-body" class="lab-shell"><div class="card"><p class="small muted">Loading lab…</p></div></div>`;
 }
 
@@ -816,7 +827,7 @@ export function labsPage(params) {
   }
   const attempt = ensureLabAttempt(lab.id);
   return {
-    html: trainingShell(params, lab.title, labShell(params, lab, attempt), { active: 'labs' }),
+    html: trainingShell(params, labContent(lab, lang()).title, labShell(params, lab, attempt), { active: 'labs' }),
     mount(root) {
       const body = $('#lab-body', root);
       $('[data-reset-lab]', root)?.addEventListener('click', async () => {

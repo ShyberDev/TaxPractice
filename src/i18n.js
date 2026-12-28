@@ -156,3 +156,111 @@ export function uiText(key, lang, vars = {}) {
   const template = (pack?.ui && pack.ui[key]) ?? row?.en ?? key;
   return String(template ?? key).replace(/%(\w+)%/g, (_, name) => String(vars[name] ?? ''));
 }
+
+// ---------------------------------------------------------------------------
+// Study content in the selected language. Language packs may carry a
+// `content` object with translated guide text, glossary explanations, quiz,
+// FAQ, lab, case and legal-term text. Missing parts fall back to English.
+// ---------------------------------------------------------------------------
+function pick(en, tr) {
+  return (typeof tr === 'string' && tr.trim()) ? tr : en;
+}
+
+function contentOf(lang) {
+  return packFor(lang)?.content || null;
+}
+
+export function hasContent(lang) {
+  const c = contentOf(lang);
+  return Boolean(c && c.guides && c.glossary);
+}
+
+export function guideContent(topic, lang) {
+  if (!topic) return topic;
+  const tr = contentOf(lang)?.guides?.[topic.id];
+  if (!tr) return topic;
+  return {
+    ...topic,
+    summary: pick(topic.summary, tr.summary),
+    documents: (topic.documents || []).map((d, i) => {
+      const t = tr.documents?.[i];
+      return t ? { ...d, name: pick(d.name, t.name), note: pick(d.note, t.note) } : d;
+    }),
+    facts: Array.isArray(tr.facts) && tr.facts.length === (topic.facts || []).length ? tr.facts : topic.facts,
+    dueDates: (topic.dueDates || []).map((d, i) => {
+      const t = tr.dueDates?.[i];
+      return t ? { ...d, what: pick(d.what, t.what), when: pick(d.when, t.when), note: pick(d.note, t.note) } : d;
+    }),
+    mistakes: (topic.mistakes || []).map((m, i) => {
+      const t = tr.mistakes?.[i];
+      return t ? { ...m, mistake: pick(m.mistake, t.mistake), result: pick(m.result, t.result) } : m;
+    }),
+    notes: Array.isArray(tr.notes) && tr.notes.length === (topic.notes || []).length ? tr.notes : topic.notes,
+    practice: topic.practice && !Array.isArray(topic.practice) && tr.practice
+      ? { ...topic.practice, label: pick(topic.practice.label, tr.practice.label), hint: pick(topic.practice.hint, tr.practice.hint) }
+      : topic.practice,
+    sections: Array.isArray(tr.sections) && tr.sections.length === (topic.sections || []).length ? tr.sections : topic.sections,
+  };
+}
+
+export function glossaryContent(term, lang) {
+  if (!term) return term;
+  const tr = contentOf(lang)?.glossary?.[term.id];
+  if (!tr) return term;
+  return {
+    ...term,
+    definition: pick(term.definition, tr.definition),
+    example: pick(term.example, tr.example),
+    doubleEntry: pick(term.doubleEntry, tr.doubleEntry),
+  };
+}
+
+export function faqContent(item, index, lang) {
+  if (!item) return item;
+  const tr = contentOf(lang)?.faq?.[index];
+  if (!tr) return item;
+  return { ...item, q: pick(item.q, tr.q), a: pick(item.a, tr.a) };
+}
+
+export function quizContent(q, lang) {
+  if (!q) return q;
+  const tr = contentOf(lang)?.quiz?.[q.id];
+  if (!tr) return q;
+  const options = Array.isArray(tr.options) && tr.options.length === (q.options || []).length ? tr.options : q.options;
+  return { ...q, q: pick(q.q, tr.q), options, explain: pick(q.explain, tr.explain) };
+}
+
+export function labContent(lab, lang) {
+  if (!lab) return lab;
+  const tr = contentOf(lang)?.labs?.[lab.id];
+  if (!tr) return lab;
+  return {
+    ...lab,
+    title: pick(lab.title, tr.title),
+    description: pick(lab.description, tr.description),
+    type: pick(lab.type, tr.type),
+    sourceCount: pick(lab.sourceCount, tr.sourceCount),
+  };
+}
+
+export function caseContent(item, lang) {
+  if (!item) return item;
+  const tr = contentOf(lang)?.cases?.[item.id];
+  if (!tr) return item;
+  return {
+    ...item,
+    title: pick(item.title, tr.title),
+    problem: pick(item.problem, tr.problem),
+    legal: pick(item.legal, tr.legal),
+    solved: pick(item.solved, tr.solved),
+    lesson: pick(item.lesson, tr.lesson),
+    reason: pick(item.reason, tr.reason),
+  };
+}
+
+export function legalContent(item, lang) {
+  if (!item) return item;
+  const tr = contentOf(lang)?.legal?.[item.term];
+  if (!tr) return item;
+  return { ...item, meaning: pick(item.meaning, tr.meaning) };
+}

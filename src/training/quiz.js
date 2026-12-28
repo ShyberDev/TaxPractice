@@ -7,6 +7,9 @@ import {
 } from './quiz-data.js';
 import { deriveMistakes, answerLabel, correctAnswerLabel } from './revision-data.js';
 import { FAQ_ITEMS, searchFaq } from './learn-data.js';
+import { quizContent, faqContent, normalizeLang } from '../i18n.js';
+
+const lang = () => normalizeLang(state.lang);
 
 function ensureQuiz() {
   if (!state.quiz || typeof state.quiz !== 'object') state.quiz = {};
@@ -82,6 +85,7 @@ function numericHtml(q, entry) {
 }
 
 function cardHtml(q, number, entry) {
+  q = quizContent(q, lang());
   const explain = entry
     ? `<div class="quiz-explain ${entry.correct ? 'ok' : 'bad'}"><b>${entry.correct ? '✓ Correct.' : '✗ Not quite.'}</b> ${esc(q.explain)} <a class="small" href="#training?tab=learn&topic=${esc(q.topicId)}">Read the guide →</a></div>`
     : '';
@@ -317,14 +321,17 @@ function revisionTopicsHtml(derived, topic) {
 
 function revisionResolvedHtml(derived) {
   if (!derived.resolvedCount) return '';
-  const rows = derived.resolved.map((item) => `<div class="revision-resolved-row" data-rev-resolved-item="${esc(item.id)}">
+  const rows = derived.resolved.map((item) => {
+    const tq = quizContent(item.q, lang());
+    return `<div class="revision-resolved-row" data-rev-resolved-item="${esc(item.id)}">
       <div class="revision-resolved-main">
         <div class="quiz-qhead"><span class="badge ok">Resolved</span><span class="badge">${esc(item.cat)}</span>${revisionSourcesHtml(item)}</div>
-        <b>${esc(item.q.q)}</b>
-        <div class="small muted">Correct answer: ${esc(correctAnswerLabel(item.q))}</div>
+        <b>${esc(tq.q)}</b>
+        <div class="small muted">Correct answer: ${esc(correctAnswerLabel(tq))}</div>
       </div>
       <a class="btn xs ghost" href="${esc(item.guideHref)}">Read the guide →</a>
-    </div>`).join('');
+    </div>`;
+  }).join('');
   return `<details class="card revision-resolved" data-rev-resolved>
     <summary>Resolved in revision <span class="badge ok">${derived.resolvedCount}</span></summary>
     <p class="small muted">These were corrected while revising. Your original quiz answers and mock history are unchanged; a new wrong answer or mock miss will reopen the question.</p>
@@ -371,11 +378,13 @@ function revisionNumericHtml(q, state) {
 }
 
 function revisionAnswerHtml(q, state) {
+  q = quizContent(q, lang());
   return q.type === 'number' ? revisionNumericHtml(q, state) : revisionOptionsHtml(q, state);
 }
 
 function revisionFeedbackHtml(q, item, state) {
   if (!state) return '';
+  q = quizContent(q, lang());
   if (state.correct) {
     return `<div class="quiz-explain ok" data-rev-feedback-kind="correct"><b>✓ Correct — marked as resolved in revision.</b> ${esc(q.explain)}
       <div class="revision-links"><span class="small">Your original quiz score and mock history stay unchanged.</span><a class="small" href="${esc(item.guideHref)}">Read the guide →</a></div>
@@ -387,7 +396,7 @@ function revisionFeedbackHtml(q, item, state) {
 }
 
 function revisionCardHtml(item) {
-  const q = item.q;
+  const q = quizContent(item.q, lang());
   return `<article class="card revision-card" data-rev-card="${esc(item.id)}" data-rev-cat="${esc(item.cat)}" data-rev-type="${esc(q.type || 'mcq')}" data-rev-key="${esc(item.eventKey)}" data-rev-result="open">
     <div class="quiz-qhead">
       <span class="badge">${esc(item.cat)}</span>
@@ -575,12 +584,13 @@ function revisionView(params) {
 // FAQ
 // ---------------------------------------------------------------------------
 function faqHtml(items, query) {
-  if (!items.length) {
+  const tr = items.map((f) => faqContent(f, FAQ_ITEMS.indexOf(f), lang()));
+  if (!tr.length) {
     return `<div class="empty"><div class="empty-icon">∅</div><p>No FAQ matches “${esc(query)}”.</p>
       <a class="btn sm ghost" href="#training?tab=quiz&view=faq">Clear search</a></div>`;
   }
   const searching = Boolean(String(query || '').trim());
-  return items.map((f) => `<details class="faq-item"${searching ? ' open' : ''}>
+  return tr.map((f) => `<details class="faq-item"${searching ? ' open' : ''}>
     <summary><span class="badge">${esc(f.topic)}</span><span class="faq-q">${esc(f.q)}</span></summary>
     <div class="faq-a"><p style="margin:0">${esc(f.a)}</p></div>
   </details>`).join('');

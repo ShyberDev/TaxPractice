@@ -7,7 +7,10 @@ import { LEARN_TOPICS, GLOSSARY_TERMS } from './training/learn-data.js';
 import { REAL_CASES, LEGAL_TERMS } from './training/right-to-know.js';
 import { LABS } from './training/tutor/labs/catalog.js';
 import { QUIZ_QUESTIONS } from './training/quiz-data.js';
-import { normalizeLang, guideTitle, glossaryTerm } from './i18n.js';
+import {
+  normalizeLang, guideTitle, glossaryTerm,
+  guideContent, glossaryContent, labContent, quizContent, caseContent, legalContent,
+} from './i18n.js';
 
 export const SEARCH_KINDS = ['Guide', 'Glossary', 'Lab', 'Question', 'Legal term', 'Case'];
 
@@ -22,63 +25,69 @@ export function buildSearchIndex(lang = 'en') {
   const items = [];
   for (const t of LEARN_TOPICS) {
     const title = clean(guideTitle(t, code));
+    const tg = guideContent(t, code);
     items.push({
       kind: 'Guide',
       id: t.id,
       title,
       sub: clean(t.category),
-      text: clean([title, t.title, t.summary, t.category, t.level, ...(t.tags || [])].join(' ')),
+      text: clean([title, t.title, tg.summary, t.summary, t.category, t.level, ...(t.tags || [])].join(' ')),
       href: `#training?tab=learn&topic=${encodeURIComponent(t.id)}`,
     });
   }
   for (const t of GLOSSARY_TERMS) {
     const title = clean(glossaryTerm(t, code));
+    const gc = glossaryContent(t, code);
     items.push({
       kind: 'Glossary',
       id: t.id,
       title,
       sub: clean(t.group && t.group !== '—' ? t.group : 'Accounting term'),
-      text: clean([title, t.term, t.definition, t.example, t.group, ...(t.tags || [])].join(' ')),
+      text: clean([title, t.term, gc.definition, gc.example, t.definition, t.example, t.group, ...(t.tags || [])].join(' ')),
       href: '#training?tab=learn&view=glossary',
     });
   }
   for (const lab of LABS) {
+    const lc = labContent(lab, code);
     items.push({
       kind: 'Lab',
       id: lab.id,
-      title: clean(lab.title),
-      sub: clean(`${lab.category} · ${lab.type}`),
-      text: clean([lab.title, lab.description, lab.category, lab.type].join(' ')),
+      title: clean(lc.title),
+      sub: clean(`${lab.category} · ${lc.type}`),
+      text: clean([lc.title, lc.description, lab.title, lab.description, lab.category, lc.type].join(' ')),
       href: `#training?tab=labs&lab=${encodeURIComponent(lab.id)}`,
     });
   }
   for (const q of QUIZ_QUESTIONS) {
+    const qc = quizContent(q, code);
     items.push({
       kind: 'Question',
       id: q.id,
-      title: clean(q.q),
+      title: clean(qc.q),
       sub: clean(`${q.cat} · ${q.difficulty}`),
-      text: clean([q.q, q.cat, q.difficulty, q.explain, ...(Array.isArray(q.options) ? q.options : [])].join(' ')),
+      text: clean([qc.q, q.q, q.cat, q.difficulty, qc.explain, q.explain, ...(Array.isArray(qc.options) ? qc.options : [])].join(' ')),
       href: `#training?tab=quiz&cat=${encodeURIComponent(q.cat || '')}`,
     });
   }
   for (const c of REAL_CASES) {
+    const cc = caseContent(c, code);
     items.push({
       kind: 'Case',
       id: c.id,
-      title: clean(c.title),
+      title: clean(cc.title),
       sub: clean(`${c.cat} · ${c.status || 'Solved'}`),
-      text: clean([c.title, c.cat, c.problem, c.lesson, c.status, ...(Array.isArray(c.tags) ? c.tags : [])].join(' ')),
+      text: clean([cc.title, c.title, c.cat, cc.problem, c.problem, cc.lesson, c.lesson, c.status, ...(Array.isArray(c.tags) ? c.tags : [])].join(' ')),
       href: '#right-to-know',
     });
   }
   for (const t of LEGAL_TERMS) {
+    const lt = legalContent(t, code);
     items.push({
       kind: 'Legal term',
       id: t.term,
       title: clean(t.term),
       sub: 'Legal term',
-      text: clean([t.term, t.meaning].join(' ')),
+      text: clean([t.term, lt.meaning, t.meaning].join(' ')),
       href: `#right-to-know?q=${encodeURIComponent(t.term)}`,
     });
   }

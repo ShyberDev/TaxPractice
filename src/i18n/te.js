@@ -1,5 +1,8 @@
 // Telugu (తెలుగు) language pack for study headings and glossary terms.
+import content from './content-te.js';
+
 export default {
+  content,
   guideTitles: {
     'gst-registration': 'GST నమోదు',
     'gst-returns': 'GST రిటర్న్‌లు మరియు గడువు తేదీలు',

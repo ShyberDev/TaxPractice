@@ -7,7 +7,10 @@ import {
   GLOSSARY_TERMS, glossarySearch, glossaryGroups,
 } from './learn-data.js';
 import { QUIZ_PAPERS, paperById } from './quiz-data.js';
-import { guideTitle, glossaryTerm, uiText, normalizeLang, languageNative, isEnglish, langAttrs } from '../i18n.js';
+import {
+  guideTitle, glossaryTerm, uiText, normalizeLang, languageNative, isEnglish, langAttrs,
+  guideContent, glossaryContent, hasContent,
+} from '../i18n.js';
 
 const lang = () => normalizeLang(state.lang);
 const L = (key, vars) => uiText(key, lang(), vars);
@@ -22,6 +25,7 @@ function ensureLearn() {
 
 function topicCard(t, learned) {
   const title = guideTitle(t, lang());
+  const tg = guideContent(t, lang());
   const showEnglish = !isEnglish(lang()) && title !== t.title;
   return `<article class="topic-card" data-topic-card="${esc(t.id)}" data-cat="${esc(t.category)}">
     <div class="topic-top">
@@ -31,7 +35,7 @@ function topicCard(t, learned) {
     </div>
     <h3><a href="#training?tab=learn&topic=${esc(t.id)}"${A()}>${esc(title)}</a></h3>
     ${showEnglish ? `<div class="small muted topic-en-title">${esc(t.title)}</div>` : ''}
-    <p class="small muted topic-summary">${esc(t.summary)}</p>
+    <p class="small muted topic-summary">${esc(tg.summary)}</p>
     <div class="topic-meta small muted">
       <span>${esc(t.level)}</span><span>·</span><span>${esc(L('card.readMins', { n: t.readMins }))}</span><span>·</span><span>${esc(L('card.documents', { n: t.documents.length }))}</span>
     </div>
@@ -205,6 +209,7 @@ function docChecklistHtml(t, checks) {
 function detailPage(params, t) {
   ensureLearn();
   const title = guideTitle(t, lang());
+  const tg = guideContent(t, lang());
   const learnedAt = state.learn.learned[t.id] || '';
   const checks = state.learn.checks[t.id] || {};
   const totalDocs = t.documents.length;
@@ -212,14 +217,14 @@ function detailPage(params, t) {
   if (state.learn.lastTopic !== t.id) { state.learn.lastTopic = t.id; save(); }
   const related = LEARN_TOPICS.filter((x) => x.category === t.category && x.id !== t.id).slice(0, 4);
 
-  const factsHtml = t.facts.length
-    ? table(['Point', 'What to remember'], t.facts.map(([k, v]) => [`<b>${esc(k)}</b>`, esc(v)]))
+  const factsHtml = tg.facts.length
+    ? table(['Point', 'What to remember'], tg.facts.map(([k, v]) => [`<b>${esc(k)}</b>`, esc(v)]))
     : '';
-  const dueHtml = t.dueDates.length
-    ? table(['Action / Return', 'When'], t.dueDates.map((d) => [esc(d.what), esc(d.when)]))
+  const dueHtml = tg.dueDates.length
+    ? table(['Action / Return', 'When'], tg.dueDates.map((d) => [esc(d.what), esc(d.when)]))
     : '';
-  const mistakesHtml = t.mistakes.length
-    ? `<div class="mistake-list">${t.mistakes.map((m) => `<div class="mistake-row"><span class="mistake-x" aria-hidden="true">✗</span><div><b>${esc(m.mistake)}</b><div class="muted small">${esc(m.result)}</div></div></div>`).join('')}</div>`
+  const mistakesHtml = tg.mistakes.length
+    ? `<div class="mistake-list">${tg.mistakes.map((m) => `<div class="mistake-row"><span class="mistake-x" aria-hidden="true">✗</span><div><b>${esc(m.mistake)}</b><div class="muted small">${esc(m.result)}</div></div></div>`).join('')}</div>`
     : '';
 
   const body = `
@@ -236,29 +241,29 @@ function detailPage(params, t) {
       </div>
       <div class="toolbar"><a class="btn ghost" href="#training?tab=learn">${esc(L('detail.allGuides'))}</a></div>
     </div>
-    ${!isEnglish(lang()) ? `<p class="inline-note small muted" data-lang-note>${esc(L('detail.langNote', { language: languageNative(lang()) }))}</p>` : ''}
+    ${!isEnglish(lang()) && !hasContent(lang()) ? `<p class="inline-note small muted" data-lang-note>${esc(L('detail.langNote', { language: languageNative(lang()) }))}</p>` : ''}
 
     <div class="grid split">
       <div class="guide-main">
         <div class="card">
-          <p style="margin:0;font-size:15px;color:var(--ink)">${esc(t.summary)}</p>
+          <p style="margin:0;font-size:15px;color:var(--ink)">${esc(tg.summary)}</p>
           ${Array.isArray(t.tags) && t.tags.length ? `<div class="chip-row" style="margin-top:10px">${t.tags.map((tag) => `<span class="chip">${esc(tag)}</span>`).join('')}</div>` : ''}
         </div>
 
-        ${sectionsHtml(t)}
+        ${sectionsHtml(tg)}
 
-        ${(Array.isArray(t.practice) && t.practice.length) ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.quickPractice'))}</h2><span class="muted small">${t.practice.length} questions</span></div>${t.practice.map((p) => `<details class="faq-item"><summary><span class="faq-q">${esc(p.q)}</span></summary><div class="faq-a"><p style="margin:0">${esc(p.a)}</p></div></details>`).join('')}</div>` : ''}
+        ${(Array.isArray(tg.practice) && tg.practice.length) ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.quickPractice'))}</h2><span class="muted small">${tg.practice.length} questions</span></div>${tg.practice.map((p) => `<details class="faq-item"><summary><span class="faq-q">${esc(p.q)}</span></summary><div class="faq-a"><p style="margin:0">${esc(p.a)}</p></div></details>`).join('')}</div>` : ''}
 
         <div class="card" id="guide-documents">
           <div class="card-title-row"><h2>${esc(L('detail.documentsTitle'))}</h2><span class="muted small" id="doc-progress">${esc(L('detail.collected', { done: doneDocs, total: totalDocs }))}</span></div>
           <p class="small muted" style="margin-top:0">Tick each item as you arrange it — ticks are saved to your student account on this browser.</p>
-          ${docChecklistHtml(t, checks)}
+          ${docChecklistHtml(tg, checks)}
         </div>
 
-        ${factsHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.keyFacts'))}</h2><span class="muted small">${t.facts.length} points</span></div>${factsHtml}</div>` : ''}
-        ${dueHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.dueDates'))}</h2><span class="muted small">${t.dueDates.length} dates</span></div>${dueHtml}</div>` : ''}
+        ${factsHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.keyFacts'))}</h2><span class="muted small">${tg.facts.length} points</span></div>${factsHtml}</div>` : ''}
+        ${dueHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.dueDates'))}</h2><span class="muted small">${tg.dueDates.length} dates</span></div>${dueHtml}</div>` : ''}
         ${mistakesHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.mistakes'))}</h2><span class="muted small">Consequences</span></div>${mistakesHtml}</div>` : ''}
-        ${t.notes?.length ? `<div class="card"><h2>${esc(L('detail.goodToKnow'))}</h2><ul class="note-list">${t.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+        ${tg.notes?.length ? `<div class="card"><h2>${esc(L('detail.goodToKnow'))}</h2><ul class="note-list">${tg.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
       </div>
 
       <div class="guide-side" style="display:grid;gap:14px">
@@ -274,11 +279,11 @@ function detailPage(params, t) {
           </div>
         </div>
 
-        ${t.practice && !Array.isArray(t.practice) ? `<div class="card practice-card">
+        ${tg.practice && !Array.isArray(tg.practice) ? `<div class="card practice-card">
           <div class="eyebrow">Practise it</div>
-          <h3 style="margin-bottom:6px">${esc(t.practice.label)}</h3>
-          <p class="small muted">${esc(t.practice.hint)}</p>
-          <a class="btn" href="#training?tab=${esc(t.practice.tab)}">Open practice module →</a>
+          <h3 style="margin-bottom:6px">${esc(tg.practice.label)}</h3>
+          <p class="small muted">${esc(tg.practice.hint)}</p>
+          <a class="btn" href="#training?tab=${esc(tg.practice.tab)}">Open practice module →</a>
         </div>` : ''}
 
         ${relatedLinksHtml(t)}
@@ -334,12 +339,13 @@ function mountDetail(root, t) {
 
 function glossaryCardHtml(term) {
   const name = glossaryTerm(term, lang());
+  const gc = glossaryContent(term, lang());
   const showEnglish = !isEnglish(lang()) && name !== term.term;
   return `<article class="glossary-card" data-term="${esc(term.id)}">
     <div class="glossary-head"><div><h3${A()}>${esc(name)}</h3>${showEnglish ? `<div class="small muted" data-term-en>${esc(term.term)}</div>` : ''}</div><span class="badge">${esc(term.group)}</span></div>
-    <p>${esc(term.definition)}</p>
-    <div class="glossary-example"><b>${esc(L('glossary.example'))}</b> ${esc(term.example)}</div>
-    <div class="small muted"><b>${esc(L('glossary.doubleEntry'))}</b> ${esc(term.doubleEntry)}</div>
+    <p>${esc(gc.definition)}</p>
+    <div class="glossary-example"><b>${esc(L('glossary.example'))}</b> ${esc(gc.example)}</div>
+    <div class="small muted"><b>${esc(L('glossary.doubleEntry'))}</b> ${esc(gc.doubleEntry)}</div>
   </article>`;
 }
 
@@ -351,7 +357,7 @@ function glossaryView(params) {
       <p class="small muted">${esc(L('glossary.intro', { n: GLOSSARY_TERMS.length }))}</p></div>
       <div class="toolbar"><a class="btn ghost" href="#training?tab=learn">${esc(L('detail.allGuides'))}</a></div>
     </div>
-    ${!isEnglish(lang()) ? `<p class="inline-note small muted" data-lang-note>${esc(L('glossary.langNote', { language: languageNative(lang()) }))}</p>` : ''}
+    ${!isEnglish(lang()) && !hasContent(lang()) ? `<p class="inline-note small muted" data-lang-note>${esc(L('glossary.langNote', { language: languageNative(lang()) }))}</p>` : ''}
     <div class="card learn-tools">
       <form id="glossary-form" class="learn-search" role="search">
         <input id="glossary-search" type="search" placeholder="${esc(L('glossary.searchPlaceholder'))}" aria-label="Search glossary terms" autocomplete="off">

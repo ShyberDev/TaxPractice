@@ -5,8 +5,12 @@
 // are illustrative. Always check the current Act, Rules and notifications.
 
 import { esc, $, $$ } from '../ui.js';
+import { state } from '../store.js';
 import { TRAINING_BANNER } from './common.js';
 import { contentMetaHtml } from '../content-meta.js';
+import { caseContent, legalContent, normalizeLang } from '../i18n.js';
+
+const lang = () => normalizeLang(state.lang);
 
 export const CASE_CATEGORIES = ['GST', 'Income Tax', 'TDS', 'MSME', 'Company'];
 
@@ -672,25 +676,29 @@ export function filterTerms(query = '') {
 }
 
 function caseCardHtml(c) {
+  const tr = caseContent(c, lang());
   const chips = c.terms.map((t) => `<span class="rtk-chip">${esc(t)}</span>`).join('');
   const status = c.status || 'Solved';
   const open = status === 'Unsolved';
-  return `<article class="rtk-card${open ? ' rtk-open' : ''}" data-rtk-case="${esc(c.id)}" data-rtk-cat="${esc(c.cat)}" data-rtk-status="${esc(status)}" data-rtk-search="${esc(caseSearchText(c))}">
+  const searchText = [caseSearchText(c), tr.title, tr.problem, tr.legal, tr.solved, tr.lesson, tr.reason || ''].join(' ').toLowerCase();
+  return `<article class="rtk-card${open ? ' rtk-open' : ''}" data-rtk-case="${esc(c.id)}" data-rtk-cat="${esc(c.cat)}" data-rtk-status="${esc(status)}" data-rtk-search="${esc(searchText)}">
     <div class="rtk-top"><span class="badge">${esc(c.cat)}</span><span class="badge ${open ? 'warn' : 'ok'}">${esc(status)}</span></div>
-    <h3>${esc(c.title)}</h3>
-    <div class="rtk-block"><h4>What went wrong</h4><p>${esc(c.problem)}</p></div>
-    <div class="rtk-block"><h4>Legal issue and terms</h4><p>${esc(c.legal)}</p></div>
-    <div class="rtk-block ${open ? 'rtk-open-block' : 'rtk-solved'}"><h4>${open ? 'What was done so far' : 'How it was solved'}</h4><p>${esc(c.solved)}</p></div>
-    ${open && c.reason ? `<div class="rtk-block rtk-reason"><h4>Why it is still open</h4><p>${esc(c.reason)}</p></div>` : ''}
-    <div class="rtk-block rtk-lesson"><h4>Lesson</h4><p>${esc(c.lesson)}</p></div>
+    <h3>${esc(tr.title)}</h3>
+    <div class="rtk-block"><h4>What went wrong</h4><p>${esc(tr.problem)}</p></div>
+    <div class="rtk-block"><h4>Legal issue and terms</h4><p>${esc(tr.legal)}</p></div>
+    <div class="rtk-block ${open ? 'rtk-open-block' : 'rtk-solved'}"><h4>${open ? 'What was done so far' : 'How it was solved'}</h4><p>${esc(tr.solved)}</p></div>
+    ${open && tr.reason ? `<div class="rtk-block rtk-reason"><h4>Why it is still open</h4><p>${esc(tr.reason)}</p></div>` : ''}
+    <div class="rtk-block rtk-lesson"><h4>Lesson</h4><p>${esc(tr.lesson)}</p></div>
     <div class="rtk-chips">${chips}</div>
   </article>`;
 }
 
 function termCardHtml(t) {
-  return `<article class="rtk-term" data-rtk-term data-rtk-search="${esc(termSearchText(t))}">
+  const tr = legalContent(t, lang());
+  const searchText = `${termSearchText(t)} ${tr.meaning || ''}`.toLowerCase();
+  return `<article class="rtk-term" data-rtk-term data-rtk-search="${esc(searchText)}">
     <h3>${esc(t.term)}</h3>
-    <p>${esc(t.meaning)}</p>
+    <p>${esc(tr.meaning)}</p>
   </article>`;
 }
 
