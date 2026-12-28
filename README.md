@@ -27,6 +27,10 @@ An offline-friendly, installable browser practice platform for students of India
 - **Progress:** XP, levels, streaks, badges, daily and weekly missions, and module mastery, separate from mock exam attempts and classroom tracking.
 - **Accessibility:** keyboard focus trapping and restoration in dialogs, Escape to close, `prefers-reduced-motion` styling, and automated WCAG A/AA checks with axe-core in browser tests.
 - **Content review:** visible content snapshot and review dates on Learning, Right to Know, Help & Support and Classroom, with a published changelog and annual review checklist in [`CONTENT-REVIEW.md`](CONTENT-REVIEW.md).
+- **Search:** one Search button in the top bar finds guides, glossary terms, Practice Labs, questions, Right to Know cases and legal terms. The search index loads on demand.
+- **Faster first load:** large pages and training tabs load on demand. The start-up JavaScript stays inside the size budget checked by `tests/bundle-budget.test.js`.
+- **Shared rates:** income tax slabs, rebate and cess, and PF / ESI ceilings and rates live in `src/rates.js`. The calculators read that one file, and a test fails if the content review date is overdue.
+- **Language model:** the top bar language selector switches Learning Hub guide titles, guide headings and accounting glossary term names. English is the default. Telugu and Hindi come next, then Bengali, Marathi, Tamil, Gujarati, Kannada, Malayalam, Odia, Punjabi, Assamese and Urdu. Each language pack loads on demand so the first screen stays small. The study text stays in English. The choice is saved in the student state.
 
 ## Demo login
 

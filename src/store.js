@@ -4,6 +4,7 @@ import { emptyGamification, normalizeGamification, syncGamification } from './ga
 import { normalizeMockExams } from './training/mock-data.js';
 import { normalizeRevision } from './training/revision-data.js';
 import { normalizeClassroom } from './classroom-data.js';
+import { normalizeLang } from './i18n.js';
 
 const KEY = 'taxpractice.state.v1';
 const ACCOUNTS_KEY = 'taxpractice.accounts.v1';
@@ -87,6 +88,7 @@ export function defaultState(userId = DEMO_USER, name = DEMO_NAME) {
   const out = {
     schemaVersion: SCHEMA_VERSION,
     lastBackupAt: '',
+    lang: 'en',
     session: { loggedIn: false, userId, name },
     setup: { ...EMPTY_SETUP },
     company: freshCompanyFor(userId, name),
@@ -135,6 +137,7 @@ function mergeDefaults(base, saved) {
   const out = { ...base, ...saved };
   out.schemaVersion = SCHEMA_VERSION;
   out.lastBackupAt = asString(saved.lastBackupAt);
+  out.lang = normalizeLang(saved.lang);
   out.session = { ...base.session, ...plainObject(saved.session) };
   out.setup = normalizeSetup(saved.setup);
   out.company = { ...base.company, ...plainObject(saved.company) };

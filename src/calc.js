@@ -1,5 +1,10 @@
 // Pure calculation engine. Rules are practice/teaching rules — verify against
-// official sources before any real-world filing.
+// official sources before any real-world filing. Shared rates live in rates.js.
+
+import {
+  NEW_REGIME_SLABS, oldRegimeSlabs, STANDARD_DEDUCTION, REBATE_87A, CESS_RATE,
+  PF_RATES, ESI_RATES,
+} from './rates.js';
 
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -92,19 +97,10 @@ export function slabTax(taxable, slabs) {
   return Math.max(0, tax);
 }
 
-const NEW_SLABS = [
-  [400000, 0], [800000, 0.05], [1200000, 0.10], [1600000, 0.15],
-  [2000000, 0.20], [2400000, 0.25], [Infinity, 0.30],
-];
+const NEW_SLABS = NEW_REGIME_SLABS;
 
 export function oldSlabs(age = 36) {
-  const exemption = age >= 80 ? 500000 : age >= 60 ? 300000 : 250000;
-  return [
-    [exemption, 0],
-    [500000, 0.05],
-    [1000000, 0.20],
-    [Infinity, 0.30],
-  ];
+  return oldRegimeSlabs(age);
 }
 
 export function computeItr(input = {}) {
@@ -129,7 +125,7 @@ export function computeItr(input = {}) {
 
   function regime(kind) {
     const isNew = kind === 'new';
-    const stdDeduction = Math.min(grossSalary, isNew ? 75000 : 50000);
+    const stdDeduction = Math.min(grossSalary, isNew ? STANDARD_DEDUCTION.new : STANDARD_DEDUCTION.old);
     const salaryIncome = round2(grossSalary - exemptAllowances - profTax - stdDeduction);
     const grossTotalIncome = round2(Math.max(0, salaryIncome) + houseProperty + businessIncome + capitalGains + otherSources);
     // Old regime also gets 80TTA on savings interest (Rs 5,000 auto in this practice build).
@@ -145,17 +141,17 @@ export function computeItr(input = {}) {
 
     let rebate = 0;
     if (isNew) {
-      if (totalIncome <= 1200000) rebate = Math.min(taxBeforeRebate, 60000);
+      if (totalIncome <= REBATE_87A.new.limit) rebate = Math.min(taxBeforeRebate, REBATE_87A.new.max);
       else {
-        const excess = totalIncome - 1200000;
+        const excess = totalIncome - REBATE_87A.new.limit;
         if (taxBeforeRebate > excess) rebate = Math.min(taxBeforeRebate, taxBeforeRebate - excess);
       }
-    } else if (totalIncome <= 500000) {
-      rebate = Math.min(taxBeforeRebate, 12500);
+    } else if (totalIncome <= REBATE_87A.old.limit) {
+      rebate = Math.min(taxBeforeRebate, REBATE_87A.old.max);
     }
 
     const taxAfterRebate = round2(Math.max(0, taxBeforeRebate - rebate));
-    const cess = round2(taxAfterRebate * 0.04);
+    const cess = round2(taxAfterRebate * CESS_RATE);
     const totalTax = round2(taxAfterRebate + cess);
     // Practice simplification: 234B at 1% a month for four months on the
     // unpaid tax (Rs 6,552 on Rs 1,63,800).
@@ -282,17 +278,21 @@ export function pfParams(monthISO = '2026-11') {
   // Higher PF ceiling for Sep 2026 onwards (with a split for September
   // itself); months from Oct 2026 use the new set.
   const [y, m] = String(monthISO).split('-').map(Number);
-  if (y > 2026 || (y === 2026 && m >= 10)) {
-    return { ceiling: 25000, epsRate: 0.0833, epsCap: 2083, edliCap: 125, old: false };
-  }
-  if (y === 2026 && m === 9) {
-    return { ceiling: 25000, epsRate: 0.0833, epsCap: 2083, edliCap: 125, old: false, splitSep: true };
-  }
-  return { ceiling: 15000, epsRate: 0.0833, epsCap: 1250, edliCap: 75, old: true };
+  const newSet = {
+    ceiling: PF_RATES.ceilingNew, epsRate: PF_RATES.epsRate, epsCap: PF_RATES.epsCapNew,
+    edliCap: PF_RATES.edliCapNew, old: false,
+  };
+  const [newY, newM] = PF_RATES.newFromMonth.split('-').map(Number);
+  if (y > newY || (y === newY && m > newM)) return newSet;
+  if (y === newY && m === newM) return { ...newSet, splitSep: true };
+  return {
+    ceiling: PF_RATES.ceilingOld, epsRate: PF_RATES.epsRate, epsCap: PF_RATES.epsCapOld,
+    edliCap: PF_RATES.edliCapOld, old: true,
+  };
 }
 
 export function esiEmployeeShareWaived(avgDailyWage) {
-  return num(avgDailyWage) > 0 && num(avgDailyWage) <= 176;
+  return num(avgDailyWage) > 0 && num(avgDailyWage) <= ESI_RATES.waiverDailyWage;
 }
 
 // Compute monthly salary, PF ECR and ESI for one employee.
@@ -322,20 +322,20 @@ export function computePfEsi(input = {}) {
   const wages = round2(Math.max(wagesRaw, halfPay));
   const pfWages = round2(Math.min(wages, opts.ceiling));
 
-  let employeeEpf = Math.round(pfWages * 0.12);
+  let employeeEpf = Math.round(pfWages * PF_RATES.employeeRate);
   let employerEps = Math.min(Math.round(pfWages * opts.epsRate), opts.epsCap);
   let employerEpf = employeeEpf - employerEps;
-  let edli = Math.min(Math.round(pfWages * 0.005), opts.edliCap);
-  let admin = Math.round(pfWages * 0.005);
-  if (applyAdminMinimum) admin = Math.max(500, admin);
+  let edli = Math.min(Math.round(pfWages * PF_RATES.edliRate), opts.edliCap);
+  let admin = Math.round(pfWages * PF_RATES.adminRate);
+  if (applyAdminMinimum) admin = Math.max(PF_RATES.adminMinimum, admin);
   const pfTotal = employeeEpf + employerEpf + employerEps + edli + admin;
 
   const esiWages = wages;
-  const esiCeiling = disability ? 25000 : 21000;
+  const esiCeiling = disability ? ESI_RATES.disabilityWageCeiling : ESI_RATES.wageCeiling;
   const esiCovered = esiWages > 0 && esiWages <= esiCeiling;
   const shareWaived = esiCovered && esiEmployeeShareWaived(pay / daysInMonth);
-  const esiEmployee = esiCovered && !shareWaived ? ceilRupee(esiWages * 0.0075) : 0;
-  const esiEmployer = esiCovered ? ceilRupee(esiWages * 0.0325) : 0;
+  const esiEmployee = esiCovered && !shareWaived ? ceilRupee(esiWages * ESI_RATES.employeeRate) : 0;
+  const esiEmployer = esiCovered ? ceilRupee(esiWages * ESI_RATES.employerRate) : 0;
   const esiTotal = esiEmployee + esiEmployer;
 
   const grossEarned = round2(pay);

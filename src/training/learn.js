@@ -7,6 +7,10 @@ import {
   GLOSSARY_TERMS, glossarySearch, glossaryGroups,
 } from './learn-data.js';
 import { QUIZ_PAPERS, paperById } from './quiz-data.js';
+import { guideTitle, glossaryTerm, uiText, normalizeLang, languageNative, isEnglish } from '../i18n.js';
+
+const lang = () => normalizeLang(state.lang);
+const L = (key, vars) => uiText(key, lang(), vars);
 
 function ensureLearn() {
   ensureArrays();
@@ -16,18 +20,21 @@ function ensureLearn() {
 }
 
 function topicCard(t, learned) {
+  const title = guideTitle(t, lang());
+  const showEnglish = !isEnglish(lang()) && title !== t.title;
   return `<article class="topic-card" data-topic-card="${esc(t.id)}" data-cat="${esc(t.category)}">
     <div class="topic-top">
       <span class="topic-ico" aria-hidden="true">${esc(t.icon)}</span>
       <span class="badge">${esc(t.category)}</span>
-      ${learned ? '<span class="badge ok">Studied</span>' : ''}
+      ${learned ? `<span class="badge ok">${esc(L('card.studied'))}</span>` : ''}
     </div>
-    <h3><a href="#training?tab=learn&topic=${esc(t.id)}">${esc(t.title)}</a></h3>
+    <h3><a href="#training?tab=learn&topic=${esc(t.id)}">${esc(title)}</a></h3>
+    ${showEnglish ? `<div class="small muted topic-en-title">${esc(t.title)}</div>` : ''}
     <p class="small muted topic-summary">${esc(t.summary)}</p>
     <div class="topic-meta small muted">
-      <span>${esc(t.level)}</span><span>·</span><span>${t.readMins} min read</span><span>·</span><span>${t.documents.length} documents</span>
+      <span>${esc(t.level)}</span><span>·</span><span>${esc(L('card.readMins', { n: t.readMins }))}</span><span>·</span><span>${esc(L('card.documents', { n: t.documents.length }))}</span>
     </div>
-    <div><a class="btn sm soft" href="#training?tab=learn&topic=${esc(t.id)}">Read guide →</a></div>
+    <div><a class="btn sm soft" href="#training?tab=learn&topic=${esc(t.id)}">${esc(L('card.readGuide'))}</a></div>
   </article>`;
 }
 
@@ -35,8 +42,8 @@ function gridHtml(topics) {
   if (!topics.length) {
     return `<div class="empty" style="grid-column:1/-1">
       <div class="empty-icon">∅</div>
-      <p>No guide matches your search.</p>
-      <button type="button" class="btn sm ghost" data-clear-learn>Clear search &amp; filters</button>
+      <p>${esc(L('hub.empty'))}</p>
+      <button type="button" class="btn sm ghost" data-clear-learn>${esc(L('hub.clear'))}</button>
     </div>`;
   }
   return topics.map((t) => topicCard(t, Boolean(state.learn.learned[t.id]))).join('');
@@ -54,13 +61,13 @@ function hubPage(params) {
   const body = `
     <div class="learn-hero">
       <div>
-        <div class="eyebrow">Study library · ${LEARN_TOPICS.length} guides</div>
-        <h2>Learn the rule, then practise it.</h2>
-        <p>Short, exam-friendly guides on GST, Income Tax, TDS, PF &amp; ESI, registrations and accounting — each linked to the practice module where you can file it yourself. Search a topic, tick off the documents you have, and test yourself in the Question Bank.</p>
+        <div class="eyebrow">${esc(L('hub.eyebrow', { n: LEARN_TOPICS.length }))}</div>
+        <h2>${esc(L('hub.title'))}</h2>
+        <p>${esc(L('hub.intro'))}</p>
       </div>
       <div class="learn-progress-card">
-        <div class="small muted" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700;font-size:10.5px">Your study progress</div>
-        <div class="learn-progress-num">${progress.done}<span> / ${progress.total} guides studied</span></div>
+        <div class="small muted" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700;font-size:10.5px">${esc(L('hub.progress'))}</div>
+        <div class="learn-progress-num">${progress.done}<span> / ${esc(L('hub.studiedOf', { done: progress.total, total: progress.total }).replace(String(progress.total), '').trim())}</span></div>
         <div class="meter" aria-hidden="true"><span style="width:${progress.pct}%"></span></div>
         <div class="small muted">${progress.pct}% complete · ${progress.done === 0 ? 'mark a guide as studied to start' : progress.pct === 100 ? 'every guide studied — well done!' : 'keep going!'}</div>
       </div>
@@ -69,25 +76,25 @@ function hubPage(params) {
     <div class="card learn-tools">
       <form id="learn-filter-form" class="learn-search" role="search">
         <span class="search-ico" aria-hidden="true">⌕</span>
-        <input id="learn-search" type="search" placeholder="Search guides — try &quot;e-way bill&quot;, &quot;ITR-4&quot;, &quot;TAN&quot;, &quot;12A&quot;…" value="${esc(initialQ)}" aria-label="Search learning guides" autocomplete="off">
-        <button class="btn sm" type="submit">Search</button>
+        <input id="learn-search" type="search" placeholder="${esc(L('hub.searchPlaceholder'))}" value="${esc(initialQ)}" aria-label="Search learning guides" autocomplete="off">
+        <button class="btn sm" type="submit">${esc(L('hub.search'))}</button>
       </form>
       <div class="chip-row" id="learn-cats" role="group" aria-label="Filter by topic">
         ${cats.map((c) => `<button type="button" class="chip ${c === initialCat ? 'active' : ''}" data-learn-cat="${esc(c)}">${esc(c)}</button>`).join('')}
       </div>
-      <div class="small muted" id="learn-count" aria-live="polite">${matches.length} guide${matches.length === 1 ? '' : 's'} shown</div>
+      <div class="small muted" id="learn-count" aria-live="polite">${esc(L('hub.shown', { n: matches.length }))}</div>
     </div>
 
     <div class="grid three learn-grid" id="learn-grid">${gridHtml(matches)}</div>
 
     <div class="card" style="margin-top:14px">
-      <h3 style="margin-bottom:6px">How to use the Learning Hub</h3>
+      <h3 style="margin-bottom:6px">${esc(L('hub.howTitle'))}</h3>
       <ol class="small" style="margin:8px 0 0 18px;line-height:1.9">
         <li><b>Search or pick a category</b> to find a guide — every guide lists documents, key facts, due dates and common mistakes.</li>
         <li><b>Open a guide</b> and tick the documents in the checklist as you collect them. Your ticks are saved on this browser.</li>
         <li><b>Mark the guide as studied</b> to fill your progress bar, then jump to the linked practice module or answer questions in the <a href="#training?tab=quiz">Question Bank</a>.</li>
       </ol>
-      <div class="toolbar" style="margin-top:10px"><a class="btn soft sm" href="#training?tab=learn&view=glossary">Open accounting glossary (${GLOSSARY_TERMS.length} terms)</a><a class="btn ghost sm" href="#training?tab=quiz">Question Bank</a></div>
+      <div class="toolbar" style="margin-top:10px"><a class="btn soft sm" href="#training?tab=learn&view=glossary">${esc(L('hub.glossaryBtn', { n: GLOSSARY_TERMS.length }))}</a><a class="btn ghost sm" href="#training?tab=quiz">Question Bank</a></div>
       <p class="muted small" style="margin:10px 0 0">Study notes compiled from publicly available tax-compliance guides; personal and firm details have been removed. Figures are learning notes only — always check the current Act, Rules and official notifications before real-world use.</p>
     </div>`;
 
@@ -105,7 +112,9 @@ function mountHub(root) {
   const paint = () => {
     const list = searchTopics(input.value, cat);
     grid.innerHTML = gridHtml(list);
-    if (count) count.textContent = `${list.length} guide${list.length === 1 ? '' : 's'} shown${cat !== 'All' ? ` in ${cat}` : ''}${input.value.trim() ? ` for “${input.value.trim()}”` : ''}`;
+    if (count) count.textContent = !isEnglish(lang())
+      ? L('hub.shown', { n: list.length })
+      : `${list.length} guide${list.length === 1 ? '' : 's'} shown${cat !== 'All' ? ` in ${cat}` : ''}${input.value.trim() ? ` for “${input.value.trim()}”` : ''}`;
   };
   form?.addEventListener('submit', (e) => { e.preventDefault(); paint(); });
   input.addEventListener('input', paint);
@@ -163,10 +172,10 @@ function sectionsHtml(t) {
   const sections = Array.isArray(t.sections) ? t.sections : [];
   if (!sections.length) return '';
   const toc = sections.length >= 3
-    ? `<nav class="guide-toc" aria-label="Guide contents"><b class="small">On this page</b><ol>${sections.map((b, i) => `<li><a href="#sec-${i}">${esc(b.title || `Part ${i + 1}`)}</a></li>`).join('')}</ol></nav>`
+    ? `<nav class="guide-toc" aria-label="Guide contents"><b class="small">${esc(L('detail.onThisPage'))}</b><ol>${sections.map((b, i) => `<li><a href="#sec-${i}">${esc(b.title || `Part ${i + 1}`)}</a></li>`).join('')}</ol></nav>`
     : '';
   const blocks = sections.map((b, i) => `<section class="guide-section" id="sec-${i}">${sectionBlockHtml(b, i)}</section>`).join('');
-  return `<div class="card guide-sections"><div class="card-title-row"><h2>Guide</h2><span class="muted small">${sections.length} sections</span></div>${toc}${blocks}</div>`;
+  return `<div class="card guide-sections"><div class="card-title-row"><h2>${esc(L('detail.guide'))}</h2><span class="muted small">${esc(L('detail.sections', { n: sections.length }))}</span></div>${toc}${blocks}</div>`;
 }
 
 function relatedLinksHtml(t) {
@@ -194,6 +203,7 @@ function docChecklistHtml(t, checks) {
 
 function detailPage(params, t) {
   ensureLearn();
+  const title = guideTitle(t, lang());
   const learnedAt = state.learn.learned[t.id] || '';
   const checks = state.learn.checks[t.id] || {};
   const totalDocs = t.documents.length;
@@ -215,6 +225,7 @@ function detailPage(params, t) {
     <div class="page-head" style="margin-bottom:12px">
       <div>
         <div class="muted small">Learning Hub › ${esc(t.category)} › guide</div>
+        ${!isEnglish(lang()) && title !== t.title ? `<div class="small muted" data-guide-en-title>${esc(L('detail.englishTitle', { title: t.title }))}</div>` : ''}
         <div class="topic-meta small muted" style="margin-top:6px">
           <span class="badge">${esc(t.category)}</span>
           <span class="badge">${esc(t.level)}</span>
@@ -222,8 +233,9 @@ function detailPage(params, t) {
           ${learnedAt ? `<span class="badge ok">Studied ${esc(niceDate(learnedAt))}</span>` : ''}
         </div>
       </div>
-      <div class="toolbar"><a class="btn ghost" href="#training?tab=learn">← All guides</a></div>
+      <div class="toolbar"><a class="btn ghost" href="#training?tab=learn">${esc(L('detail.allGuides'))}</a></div>
     </div>
+    ${!isEnglish(lang()) ? `<p class="inline-note small muted" data-lang-note>${esc(L('detail.langNote', { language: languageNative(lang()) }))}</p>` : ''}
 
     <div class="grid split">
       <div class="guide-main">
@@ -234,30 +246,30 @@ function detailPage(params, t) {
 
         ${sectionsHtml(t)}
 
-        ${(Array.isArray(t.practice) && t.practice.length) ? `<div class="card"><div class="card-title-row"><h2>Quick practice</h2><span class="muted small">${t.practice.length} questions</span></div>${t.practice.map((p) => `<details class="faq-item"><summary><span class="faq-q">${esc(p.q)}</span></summary><div class="faq-a"><p style="margin:0">${esc(p.a)}</p></div></details>`).join('')}</div>` : ''}
+        ${(Array.isArray(t.practice) && t.practice.length) ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.quickPractice'))}</h2><span class="muted small">${t.practice.length} questions</span></div>${t.practice.map((p) => `<details class="faq-item"><summary><span class="faq-q">${esc(p.q)}</span></summary><div class="faq-a"><p style="margin:0">${esc(p.a)}</p></div></details>`).join('')}</div>` : ''}
 
         <div class="card" id="guide-documents">
-          <div class="card-title-row"><h2>Documents &amp; information needed</h2><span class="muted small" id="doc-progress">${doneDocs} of ${totalDocs} collected</span></div>
+          <div class="card-title-row"><h2>${esc(L('detail.documentsTitle'))}</h2><span class="muted small" id="doc-progress">${esc(L('detail.collected', { done: doneDocs, total: totalDocs }))}</span></div>
           <p class="small muted" style="margin-top:0">Tick each item as you arrange it — ticks are saved to your student account on this browser.</p>
           ${docChecklistHtml(t, checks)}
         </div>
 
-        ${factsHtml ? `<div class="card"><div class="card-title-row"><h2>Key facts</h2><span class="muted small">${t.facts.length} points</span></div>${factsHtml}</div>` : ''}
-        ${dueHtml ? `<div class="card"><div class="card-title-row"><h2>Due dates &amp; timelines</h2><span class="muted small">${t.dueDates.length} dates</span></div>${dueHtml}</div>` : ''}
-        ${mistakesHtml ? `<div class="card"><div class="card-title-row"><h2>What goes wrong without compliance</h2><span class="muted small">Consequences</span></div>${mistakesHtml}</div>` : ''}
-        ${t.notes?.length ? `<div class="card"><h2>Good to know</h2><ul class="note-list">${t.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+        ${factsHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.keyFacts'))}</h2><span class="muted small">${t.facts.length} points</span></div>${factsHtml}</div>` : ''}
+        ${dueHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.dueDates'))}</h2><span class="muted small">${t.dueDates.length} dates</span></div>${dueHtml}</div>` : ''}
+        ${mistakesHtml ? `<div class="card"><div class="card-title-row"><h2>${esc(L('detail.mistakes'))}</h2><span class="muted small">Consequences</span></div>${mistakesHtml}</div>` : ''}
+        ${t.notes?.length ? `<div class="card"><h2>${esc(L('detail.goodToKnow'))}</h2><ul class="note-list">${t.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
       </div>
 
       <div class="guide-side" style="display:grid;gap:14px">
         <div class="card">
-          <h3 style="margin-bottom:8px">Your progress</h3>
+          <h3 style="margin-bottom:8px">${esc(L('detail.progress'))}</h3>
           <div id="study-status">${learnedAt
             ? `<div class="inline-note ok-note" style="margin:0 0 10px">You marked this guide as studied on <b>${esc(niceDate(learnedAt))}</b>.</div>`
             : '<p class="small muted" style="margin-top:0">Mark this guide as studied when you have finished reading and ticking the checklist.</p>'}</div>
           <div class="toolbar">
             ${learnedAt
-              ? '<button type="button" class="btn ghost sm" data-unmark-learned>Remove studied mark</button>'
-              : '<button type="button" class="btn" data-mark-learned>✓ Mark as studied</button>'}
+              ? `<button type="button" class="btn ghost sm" data-unmark-learned>${esc(L('detail.unmark'))}</button>`
+              : `<button type="button" class="btn" data-mark-learned>${esc(L('detail.markStudied'))}</button>`}
           </div>
         </div>
 
@@ -271,7 +283,7 @@ function detailPage(params, t) {
         ${relatedLinksHtml(t)}
 
         <div class="card">
-          <div class="eyebrow">Test yourself</div>
+          <div class="eyebrow">${esc(L('detail.testYourself'))}</div>
           <h3 style="margin-bottom:6px">Question Bank · ${esc(t.category)}</h3>
           <p class="small muted">Answer multiple-choice questions with instant explanations, or read the FAQ.</p>
           <div class="toolbar">
@@ -281,15 +293,15 @@ function detailPage(params, t) {
         </div>
 
         ${related.length ? `<div class="card">
-          <h3 style="margin-bottom:8px">More in ${esc(t.category)}</h3>
-          <div class="related-list">${related.map((r) => `<a href="#training?tab=learn&topic=${esc(r.id)}"><span aria-hidden="true">${esc(r.icon)}</span>${esc(r.title)}</a>`).join('')}</div>
+          <h3 style="margin-bottom:8px">${esc(L('detail.moreIn', { cat: t.category }))}</h3>
+          <div class="related-list">${related.map((r) => `<a href="#training?tab=learn&topic=${esc(r.id)}"><span aria-hidden="true">${esc(r.icon)}</span>${esc(guideTitle(r, lang()))}</a>`).join('')}</div>
         </div>` : ''}
       </div>
     </div>
 
     <p class="muted small" style="margin-top:14px">Study note — verify all rates, limits and forms with the current law and official notifications. Training simulation only: never use real portal credentials here.</p>`;
 
-  return trainingShell(params, t.title, body, { active: 'learn' });
+  return trainingShell(params, title, body, { active: 'learn' });
 }
 
 function mountDetail(root, t) {
@@ -303,12 +315,12 @@ function mountDetail(root, t) {
     save();
     box.closest('.check-item')?.classList.toggle('done', box.checked);
     const prog = $('#doc-progress', root);
-    if (prog) prog.textContent = `${checklistDone(checks)} of ${t.documents.length} collected`;
+    if (prog) prog.textContent = L('detail.collected', { done: checklistDone(checks), total: t.documents.length });
   });
   $('[data-mark-learned]', root)?.addEventListener('click', () => {
     state.learn.learned[t.id] = todayISO();
     save();
-    toast(`“${t.title}” marked as studied`);
+    toast(`“${guideTitle(t, lang())}” marked as studied`);
     refresh();
   });
   $('[data-unmark-learned]', root)?.addEventListener('click', () => {
@@ -320,11 +332,13 @@ function mountDetail(root, t) {
 }
 
 function glossaryCardHtml(term) {
+  const name = glossaryTerm(term, lang());
+  const showEnglish = !isEnglish(lang()) && name !== term.term;
   return `<article class="glossary-card" data-term="${esc(term.id)}">
-    <div class="glossary-head"><h3>${esc(term.term)}</h3><span class="badge">${esc(term.group)}</span></div>
+    <div class="glossary-head"><div><h3>${esc(name)}</h3>${showEnglish ? `<div class="small muted" data-term-en>${esc(term.term)}</div>` : ''}</div><span class="badge">${esc(term.group)}</span></div>
     <p>${esc(term.definition)}</p>
-    <div class="glossary-example"><b>Example:</b> ${esc(term.example)}</div>
-    <div class="small muted"><b>Double entry:</b> ${esc(term.doubleEntry)}</div>
+    <div class="glossary-example"><b>${esc(L('glossary.example'))}</b> ${esc(term.example)}</div>
+    <div class="small muted"><b>${esc(L('glossary.doubleEntry'))}</b> ${esc(term.doubleEntry)}</div>
   </article>`;
 }
 
@@ -332,24 +346,25 @@ function glossaryView(params) {
   const groups = glossaryGroups();
   const body = `
     <div class="page-head" style="margin-bottom:12px">
-      <div><div class="muted small">Learning Hub › Accounting glossary</div><h2>Accounting glossary</h2>
-      <p class="small muted">${GLOSSARY_TERMS.length} accounting terms with definition, example, Tally group and double entry.</p></div>
-      <div class="toolbar"><a class="btn ghost" href="#training?tab=learn">← All guides</a></div>
+      <div><div class="muted small">Learning Hub › Accounting glossary</div><h2>${esc(L('glossary.title'))}</h2>
+      <p class="small muted">${esc(L('glossary.intro', { n: GLOSSARY_TERMS.length }))}</p></div>
+      <div class="toolbar"><a class="btn ghost" href="#training?tab=learn">${esc(L('detail.allGuides'))}</a></div>
     </div>
+    ${!isEnglish(lang()) ? `<p class="inline-note small muted" data-lang-note>${esc(L('glossary.langNote', { language: languageNative(lang()) }))}</p>` : ''}
     <div class="card learn-tools">
       <form id="glossary-form" class="learn-search" role="search">
-        <input id="glossary-search" type="search" placeholder="Search terms, for example depreciation, voucher or ITC…" aria-label="Search glossary terms" autocomplete="off">
-        <button class="btn sm" type="submit">Search</button>
+        <input id="glossary-search" type="search" placeholder="${esc(L('glossary.searchPlaceholder'))}" aria-label="Search glossary terms" autocomplete="off">
+        <button class="btn sm" type="submit">${esc(L('hub.search'))}</button>
       </form>
       <div class="chip-row glossary-letters" id="glossary-letters" role="group" aria-label="Filter by letter">
         <button type="button" class="chip active" data-letter="All">All</button>
         ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((l) => `<button type="button" class="chip" data-letter="${l}">${l}</button>`).join('')}
       </div>
       <div class="chip-row glossary-groups" id="glossary-groups" role="group" aria-label="Filter by Tally group">
-        <button type="button" class="chip active" data-group="All">All groups</button>
+        <button type="button" class="chip active" data-group="All">${esc(L('glossary.allGroups'))}</button>
         ${groups.map((g) => `<button type="button" class="chip" data-group="${esc(g)}">${esc(g)}</button>`).join('')}
       </div>
-      <div class="small muted" id="glossary-count" aria-live="polite">${GLOSSARY_TERMS.length} terms</div>
+      <div class="small muted" id="glossary-count" aria-live="polite">${esc(L('glossary.terms', { n: GLOSSARY_TERMS.length }))}</div>
     </div>
     <div class="glossary-grid" id="glossary-grid">${GLOSSARY_TERMS.map(glossaryCardHtml).join('')}</div>`;
   return {
@@ -363,8 +378,8 @@ function glossaryView(params) {
       let letter = 'All', group = 'All';
       const paint = () => {
         const list = glossarySearch(input.value, letter, group);
-        grid.innerHTML = list.length ? list.map(glossaryCardHtml).join('') : '<div class="empty"><p>No glossary term matches your search.</p></div>';
-        if (count) count.textContent = `${list.length} of ${GLOSSARY_TERMS.length} terms shown`;
+        grid.innerHTML = list.length ? list.map(glossaryCardHtml).join('') : `<div class="empty"><p>${esc(L('glossary.empty'))}</p></div>`;
+        if (count) count.textContent = L('glossary.shown', { n: list.length, total: GLOSSARY_TERMS.length });
       };
       form?.addEventListener('submit', (e) => { e.preventDefault(); paint(); });
       input.addEventListener('input', paint);

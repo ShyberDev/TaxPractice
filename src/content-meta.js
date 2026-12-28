@@ -13,6 +13,13 @@ export const CONTENT_SNAPSHOT = {
 
 export const CONTENT_CHANGELOG = [
   {
+    version: '2026.12.1',
+    date: '2026-12-27',
+    title: 'Global search, faster first load and multi-language guide headings',
+    details: 'Added one search box over guides, glossary, labs, questions, cases and legal terms. Large pages and training tabs now load on demand, shared rates live in one file, and Learning Hub guide titles and accounting glossary terms can switch from English to Telugu, Hindi, Bengali, Marathi, Tamil, Gujarati, Kannada, Malayalam, Odia, Punjabi, Assamese or Urdu.',
+    areas: ['Learning', 'GST', 'Income Tax', 'Payroll', 'Accounting'],
+  },
+  {
     version: '2026.12',
     date: '2026-12-27',
     title: 'Practice studio update: mock exams, backup safety and content review',

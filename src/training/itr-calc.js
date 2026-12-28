@@ -6,6 +6,9 @@
 import {
   ITR_SCHEMAS, formSchema, emptyItrData, validateItrData,
 } from './itr-schema.js';
+import {
+  NEW_REGIME_SLABS, oldRegimeSlabs, REBATE_87A, CESS_RATE,
+} from '../rates.js';
 
 export const ROUNDING_STEP = 10;
 export const AY_OPTIONS = ['2026-27', '2025-26'];
@@ -27,19 +30,10 @@ const LIMIT_HP_LOSS = 200000;
 const LIMIT_112A = 125000;
 const LIMIT_54EC = 1000000 * 50;
 
-const NEW_SLABS = [
-  [400000, 0], [800000, 0.05], [1200000, 0.10], [1600000, 0.15],
-  [2000000, 0.20], [2400000, 0.25], [Infinity, 0.30],
-];
+const NEW_SLABS = NEW_REGIME_SLABS;
 
 export function oldSlabs(age = 36) {
-  const exemption = age >= 80 ? 500000 : age >= 60 ? 300000 : 250000;
-  return [
-    [exemption, 0],
-    [500000, 0.05],
-    [1000000, 0.20],
-    [Infinity, 0.30],
-  ];
+  return oldRegimeSlabs(age);
 }
 
 function rawSlabTax(taxable, slabs) {
@@ -489,13 +483,13 @@ function computeTaxesPaid(form, data, itr, ctx) {
 function rebate87A(baseTax, totalIncome, regime, age) {
   if (baseTax <= 0 || totalIncome <= 0) return 0;
   if (regime !== 'old') {
-    if (totalIncome <= 1200000) return Math.min(baseTax, 60000);
-    const excess = totalIncome - 1200000;
+    if (totalIncome <= REBATE_87A.new.limit) return Math.min(baseTax, REBATE_87A.new.max);
+    const excess = totalIncome - REBATE_87A.new.limit;
     if (baseTax > excess) return Math.min(baseTax, baseTax - excess);
     return 0;
   }
-  const cap = age >= 60 ? 10000 : 12500;
-  if (totalIncome <= 500000) return Math.min(baseTax, cap);
+  const cap = age >= 60 ? REBATE_87A.old.seniorMax : REBATE_87A.old.max;
+  if (totalIncome <= REBATE_87A.old.limit) return Math.min(baseTax, cap);
   return 0;
 }
 
@@ -546,7 +540,7 @@ function computeIndividualRegime(regime, model) {
   const taxAfterRebate = round2(Math.max(0, taxBeforeRebate - rebate));
   const marginalReliefNote = !isNew && totalIncome <= 500000 && taxBeforeRebate > rebate && totalIncome > 400000 ? 'Marginal relief considered through rebate 87A.' : '';
   const sur = surchargeWithRelief(taxAfterRebate, totalIncome, age, regime);
-  const cess = round2((taxAfterRebate + sur.surcharge) * 0.04);
+  const cess = round2((taxAfterRebate + sur.surcharge) * CESS_RATE);
   const totalTax = round2(taxAfterRebate + sur.surcharge + cess);
 
   const taxesPaid = model.taxesPaid;
@@ -647,7 +641,7 @@ function computeEntityTax(form, data, model) {
   const surchargeR = surchargeWithRelief(baseTax, totalIncome, 36, 'new');
   const surcharge = form === 'ITR-6' && surchargeRatePct > 0
     ? round2(baseTax * surchargeRatePct) : surchargeR.surcharge;
-  const cess = round2((baseTax + surcharge) * 0.04);
+  const cess = round2((baseTax + surcharge) * CESS_RATE);
   const totalTax = round2(baseTax + surcharge + cess);
   const taxesPaid = model.taxesPaid;
   const allowInterest = model.ctx.allowInterest !== false;

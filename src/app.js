@@ -5,20 +5,11 @@ import {
 import { scenarioThemeOf } from './scenarios.js';
 import { syncGamification, levelInfo } from './gamification.js';
 import { learningPage } from './training/learning.js';
-import { accountingRoutes, computeProfitLoss, itemStock } from './accounting.js';
-import { trainingRoutes, trainingTabOf } from './training.js';
-import { itaxPage } from './training/itax.js';
-import { itrUtilityPage } from './training/itr-utility.js';
-import { gstPortalPage } from './training/gstportal.js';
-import { welcomePage } from './training/welcome.js';
-import { practiceDataPage } from './training/practice-data.js';
-import { stateOptions, stateCodeOf } from './training/common.js';
-import { sampleDocumentsPage } from './training/sample-documents.js';
-import { rightToKnowPage } from './training/right-to-know.js';
-import { mockExamPage } from './training/mock-exam.js';
-import { classroomPage } from './classroom.js';
+import { computeProfitLoss, itemStock } from './reports.js';
+import { stateOptions, stateCodeOf, trainingTabOf } from './training/common.js';
 import { pathPage, journeyCardHtml, onboardingBannerHtml } from './training/path.js';
 import { computeProgress } from './progress.js';
+import { LANGUAGES, normalizeLang, ensureLangPack, languageNative, languageName } from './i18n.js';
 import { confirmDestructive, downloadBackupFile, restoreBackupWithPreview } from './backup.js';
 import { initPwa, syncPwaIndicators, activateUpdateAndReload } from './pwa.js';
 import {
@@ -32,19 +23,30 @@ import {
 } from './ui.js';
 
 const routes = {
-  ...accountingRoutes,
-  ...trainingRoutes,
-  'it-portal': itaxPage,
-  'itr-utility': itrUtilityPage,
-  'gst-portal': gstPortalPage,
-  welcome: welcomePage,
   path: pathPage,
-  'practice-data': practiceDataPage,
-  'sample-documents': sampleDocumentsPage,
-  'right-to-know': rightToKnowPage,
-  'mock-exam': mockExamPage,
-  classroom: classroomPage,
   learning: learningPage,
+};
+
+// Practice-book routes that live in accounting.js, loaded on demand.
+const ACCOUNTING_ROUTES = new Set([
+  'sales', 'invoice', 'challans', 'notes', 'contacts', 'catalog', 'salesReport', 'aging',
+  'purchases', 'procurement', 'expenses', 'daybook', 'money', 'bankstmt', 'tds', 'journal',
+  'ledger', 'pnl', 'balance', 'group', 'builder', 'objects', 'support',
+]);
+
+// Large pages load on demand so the first screen stays light. Each loader
+// returns the page function; the result is cached after the first open.
+const LAZY_ROUTES = {
+  training: () => import('./training.js').then((m) => m.trainingRoutes.training),
+  'it-portal': () => import('./training/itax.js').then((m) => m.itaxPage),
+  'itr-utility': () => import('./training/itr-utility.js').then((m) => m.itrUtilityPage),
+  'gst-portal': () => import('./training/gstportal.js').then((m) => m.gstPortalPage),
+  welcome: () => import('./training/welcome.js').then((m) => m.welcomePage),
+  'practice-data': () => import('./training/practice-data.js').then((m) => m.practiceDataPage),
+  'sample-documents': () => import('./training/sample-documents.js').then((m) => m.sampleDocumentsPage),
+  'right-to-know': () => import('./training/right-to-know.js').then((m) => m.rightToKnowPage),
+  'mock-exam': () => import('./training/mock-exam.js').then((m) => m.mockExamPage),
+  classroom: () => import('./classroom.js').then((m) => m.classroomPage),
 };
 
 const NAV = [
@@ -192,6 +194,8 @@ function topbarHtml() {
     <span class="top-spacer"></span>
     <a class="xp-chip" href="#learning" title="Open your learning command center"><span class="xp-chip-mono" aria-hidden="true">XP</span><b>${xp.xp.toLocaleString('en-IN')}</b><span class="xp-chip-lv">Lv ${xp.level}</span></a>
     ${pend ? `<a class="approval-chip" href="${pend.href}" title="Auto-approval in progress — click to view"><span class="timer-ico" aria-hidden="true">◷</span>${esc(pend.label)} <b data-countdown-to="${pend.dueAt}">${fmtCountdown(pend.dueAt - Date.now())}</b></a>` : ''}
+    <button class="btn sm ghost" id="searchBtn" type="button" aria-label="Search all study content" title="Search guides, glossary, labs, questions, cases and terms">Search</button>
+    <select class="lang-select" id="langSelect" data-lang="${esc(normalizeLang(state.lang))}" aria-label="Choose guide language" title="Change the language of guide headings and glossary terms">${LANGUAGES.map((l) => `<option value="${l.code}"${l.code === normalizeLang(state.lang) ? ' selected' : ''}>${esc(l.native)}</option>`).join('')}</select>
     <button class="btn sm ghost" id="dataBtn" title="Backup, restore or reset your practice data">Data</button>
     <span class="user-chip"><span class="avatar">${esc(initials)}</span><span class="hide-sm"><b>${esc(me.name)}</b> · ${esc(me.userId)}</span></span>
     <button class="btn sm ghost" id="logoutBtn">Logout</button>
@@ -591,7 +595,30 @@ function runPageCleanup() {
   }
 }
 
-function render() {
+const lazyPageCache = {};
+let renderSeq = 0;
+
+function errorPage(err) {
+  return {
+    html: `<div class="page-head"><div><h1>Something went wrong</h1><p>${esc(err?.message || 'Unexpected error')}</p></div></div>
+      <div class="card"><p>Return to the dashboard and try again. Your saved data is safe.</p><a class="btn" href="#dashboard">Go to Dashboard</a></div>`,
+    mount() {},
+  };
+}
+
+function lazyLoaderFor(route) {
+  if (LAZY_ROUTES[route]) return LAZY_ROUTES[route];
+  if (ACCOUNTING_ROUTES.has(route)) return () => import('./accounting.js').then((m) => m.accountingRoutes[route]);
+  return null;
+}
+
+async function loadLazyPage(route, loader) {
+  if (!lazyPageCache[route]) lazyPageCache[route] = loader();
+  return lazyPageCache[route];
+}
+
+async function render() {
+  const seq = ++renderSeq;
   pageDirty = false;
   runPageCleanup();
   hideApprovalNotice();
@@ -604,6 +631,9 @@ function render() {
     activePageCleanup = typeof mounted === 'function' ? mounted : null;
     return;
   }
+  // Load the saved language pack before the page text is built.
+  await ensureLangPack(state.lang);
+  if (seq !== renderSeq) return;
   // Bring the XP ledger, streaks, missions and badges up to date before pages
   // read them. Existing scenario saves are baselined once so seeded records do
   // not flood XP.
@@ -619,18 +649,28 @@ function render() {
     route = 'dashboard';
     params = new URLSearchParams();
   }
-  const pageFn = routes[route] || dashboardPage;
+  let pageFn = routes[route];
+  const lazyLoader = !pageFn ? lazyLoaderFor(route) : null;
+  if (!pageFn && lazyLoader) {
+    try {
+      if (!lazyPageCache[route]) app.innerHTML = '<div class="card" style="margin:24px"><p class="muted" style="margin:0">Loading…</p></div>';
+      pageFn = await loadLazyPage(route, lazyLoader);
+      if (seq !== renderSeq) return;
+    } catch (err) {
+      console.error(err);
+      if (seq !== renderSeq) return;
+      pageFn = () => errorPage(err);
+    }
+  }
+  if (!pageFn) pageFn = dashboardPage;
   let page;
   try {
-    page = pageFn(params);
+    page = await pageFn(params);
   } catch (err) {
     console.error(err);
-    page = {
-      html: `<div class="page-head"><div><h1>Something went wrong</h1><p>${esc(err.message || 'Unexpected error')}</p></div></div>
-        <div class="card"><p>Return to the dashboard and try again. Your saved data is safe.</p><a class="btn" href="#dashboard">Go to Dashboard</a></div>`,
-      mount() {},
-    };
+    page = errorPage(err);
   }
+  if (seq !== renderSeq) return;
   app.innerHTML = `<div class="shell" data-scenario-theme="${esc(theme.id)}">
     ${sidebarHtml(route, params)}
     <div class="main">
@@ -655,6 +695,17 @@ function render() {
     logoutUser();
     history.replaceState(null, '', location.pathname + location.search);
     render(); toast('Logged out — your work is saved to your student account');
+  });
+  $('#searchBtn')?.addEventListener('click', () => import('./global-search.js').then((m) => m.openGlobalSearch()));
+  $('#langSelect')?.addEventListener('change', async (e) => {
+    const next = normalizeLang(e.target.value);
+    await ensureLangPack(next);
+    state.lang = next;
+    save();
+    toast(next === 'en'
+      ? 'Guide headings and glossary terms are now in English'
+      : `Guide headings and glossary terms are now in ${languageName(next)} (${languageNative(next)})`);
+    render();
   });
   $('#dataBtn')?.addEventListener('click', openDataModal);
   $('[data-pwa-reload]', app)?.addEventListener('click', activateUpdateAndReload);

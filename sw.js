@@ -3,7 +3,7 @@
 // Paths are relative to this file so the same worker works at a domain root
 // and under the GitHub Pages project path. Bump CACHE_VERSION on releases.
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v5';
 const CACHE_PREFIX = 'taxpractice-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const SCOPE_URL = new URL('./', self.location).href;
@@ -18,6 +18,23 @@ const PRECACHE = [
   './icons/icon-512.png',
   './src/accounting.js',
   './src/app.js',
+  './src/global-search.js',
+  './src/i18n.js',
+  './src/i18n/as.js',
+  './src/i18n/bn.js',
+  './src/i18n/gu.js',
+  './src/i18n/hi.js',
+  './src/i18n/kn.js',
+  './src/i18n/ml.js',
+  './src/i18n/mr.js',
+  './src/i18n/or.js',
+  './src/i18n/pa.js',
+  './src/i18n/ta.js',
+  './src/i18n/te.js',
+  './src/i18n/ur.js',
+  './src/rates.js',
+  './src/reports.js',
+  './src/search-index.js',
   './src/classroom.js',
   './src/classroom-data.js',
   './src/content-meta.js',

@@ -48,6 +48,9 @@ The same checklist is mirrored in `CONTENT_REVIEW_CHECKLIST` in `src/content-met
 
 ## Changelog
 
+### 2026.12.1 — 27 Dec 2026
+Global search, faster first load and multi-language guide headings. Added one search box over guides, glossary, labs, questions, cases and legal terms. Large pages and training tabs now load on demand, shared rates live in one file, and Learning Hub guide titles and accounting glossary terms can switch from English to Telugu, Hindi, Bengali, Marathi, Tamil, Gujarati, Kannada, Malayalam, Odia, Punjabi, Assamese or Urdu.
+
 ### 2026.12 — 27 Dec 2026
 Practice studio update: mock exams, backup safety and content review. Added timed mock exams, encrypted backup and restore preview, offline PWA support and accessibility improvements. Reviewed statutory notes for the Income-tax Act, 2025 naming used across lessons, GST returns and payroll practice.
 

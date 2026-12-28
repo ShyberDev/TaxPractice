@@ -694,7 +694,8 @@ function termCardHtml(t) {
   </article>`;
 }
 
-export function rightToKnowPage() {
+export function rightToKnowPage(params) {
+  const initialQ = String(params?.get?.('q') || '').slice(0, 80);
   const solvedCount = REAL_CASES.filter((c) => (c.status || 'Solved') === 'Solved').length;
   const openCount = REAL_CASES.length - solvedCount;
   const body = `
@@ -717,7 +718,7 @@ export function rightToKnowPage() {
     <div class="card learn-tools rtk-tools">
       <form class="learn-search" role="search" onsubmit="return false">
         <span class="search-ico" aria-hidden="true">⌕</span>
-        <input id="rtk-search" type="search" placeholder="Search issues and legal terms — try &quot;139(9)&quot;, &quot;GSTR-2B&quot;, &quot;TDS&quot;, &quot;penalty&quot;, &quot;AIS&quot;…" aria-label="Search Right to Know" autocomplete="off">
+        <input id="rtk-search" type="search" value="${esc(initialQ)}" placeholder="Search issues and legal terms — try &quot;139(9)&quot;, &quot;GSTR-2B&quot;, &quot;TDS&quot;, &quot;penalty&quot;, &quot;AIS&quot;…" aria-label="Search Right to Know" autocomplete="off">
       </form>
       <div class="rtk-filters">
         <div class="chip-row" id="rtk-cats" role="group" aria-label="Filter cases by category">
@@ -780,6 +781,7 @@ export function rightToKnowPage() {
         if (count) count.textContent = `${cases} of ${caseCards.length} cases · ${terms} of ${termCards.length} legal terms shown`;
       };
       input?.addEventListener('input', paint);
+      if (initialQ) paint();
       $$('button[data-rtk-cat]', root).forEach((btn) => btn.addEventListener('click', () => {
         cat = btn.dataset.rtkCat || 'All';
         $$('button[data-rtk-cat]', root).forEach((b) => b.classList.toggle('active', b === btn));

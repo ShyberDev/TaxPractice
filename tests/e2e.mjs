@@ -1300,6 +1300,125 @@ await go('#training?tab=quiz&view=mistakes');
 check((await page.locator('[data-rev-card]').count()) === 4 && (await page.locator('[data-rev-stat="open"]').innerText()).trim() === '4' && (await page.locator('[data-rev-stat="resolved"]').innerText()).trim() === '2', 'restored mistakes derive the same open and resolved counts');
 check((await page.locator('[data-rev-source="mock"]').count()) === 4, 'restored mock mistakes keep their source badges');
 
+// 24. Global search: one dialog over guides, glossary, labs, questions, cases and legal terms.
+await go('#dashboard');
+await click('#searchBtn');
+await page.waitForSelector('#global-search-input', { timeout: 6000 });
+await page.fill('#global-search-input', 'depreciation');
+await sleep(300);
+check((await page.locator('.global-search-item').count()) > 0, 'global search lists results for depreciation');
+const searchKinds = await page.locator('.global-search-item').evaluateAll((els) => els.map((e) => e.dataset.searchKind));
+check(searchKinds.includes('Glossary') && searchKinds.includes('Lab'), 'global search mixes glossary and lab results');
+await auditA11y('a11y global search');
+await page.fill('#global-search-input', 'ITR-4');
+await sleep(250);
+const itr4Result = page.locator('.global-search-item[href="#training?tab=learn&topic=itr-4"]');
+check((await itr4Result.count()) >= 1, 'global search finds the ITR-4 guide');
+await itr4Result.first().click();
+await page.waitForFunction(() => location.hash === '#training?tab=learn&topic=itr-4', null, { timeout: 6000 });
+await page.waitForSelector('.guide-main', { timeout: 8000 });
+await sleep(250);
+check(/ITR-4 SUGAM/.test(await txt()), 'clicking a search result opens the guide');
+check((await page.locator('.modal').count()) === 0, 'opening a search result closes the search dialog');
+await go('#right-to-know?q=assessment');
+await sleep(250);
+check((await page.locator('#rtk-search').inputValue()) === 'assessment', 'Right to Know accepts a search word from the link');
+check(/of 43 cases/.test(await page.locator('#rtk-count').innerText()) && !/^43 of 43/.test(await page.locator('#rtk-count').innerText()), 'Right to Know link prefilters the cases and terms');
+
+// 25. Language model: selector order, Telugu, Hindi, other Indian languages and back to English.
+await go('#training?tab=learn');
+const langOrder = await page.locator('#langSelect option').evaluateAll((opts) => opts.slice(0, 3).map((o) => o.value));
+check(langOrder.join(',') === 'en,te,hi', 'language list starts with English, Telugu and Hindi');
+check((await page.locator('#langSelect').inputValue()) === 'en', 'English is the default language');
+await page.selectOption('#langSelect', 'te');
+await page.waitForFunction(() => document.querySelector('#langSelect')?.dataset.lang === 'te', null, { timeout: 6000 });
+await sleep(280);
+check(/ITR-4 సుగమ్/.test(await page.locator('[data-topic-card="itr-4"] h3').innerText()), 'Telugu option shows Telugu guide titles');
+check(/ITR-4 SUGAM/.test(await page.locator('[data-topic-card="itr-4"] .topic-en-title').innerText()), 'Telugu option keeps the English title under the Telugu one');
+check((await readState()).lang === 'te', 'Telugu choice is saved in the student state');
+await go('#training?tab=learn&view=glossary');
+await sleep(220);
+check(/తరుగుదల/.test(await page.locator('[data-term="acc-term-26"] h3').innerText()), 'Telugu option shows Telugu glossary term names');
+check(/Depreciation/.test(await page.locator('[data-term="acc-term-26"] [data-term-en]').innerText()), 'Telugu option keeps the English glossary term');
+await go('#training?tab=learn&topic=itr-4');
+await sleep(220);
+check(/ITR-4 సుగమ్/.test(await txt()), 'Telugu option shows the Telugu title on the guide page');
+check((await page.locator('[data-lang-note]').count()) === 1, 'Telugu guide page explains that the study text stays in English');
+check((await page.locator('#langSelect').inputValue()) === 'te', 'language selector keeps the saved Telugu choice after navigation');
+await page.selectOption('#langSelect', 'hi');
+await page.waitForFunction(() => document.querySelector('#langSelect')?.dataset.lang === 'hi', null, { timeout: 6000 });
+await sleep(280);
+check(/आईटीआर-4 सुगम/.test(await txt()), 'Hindi option shows Hindi guide titles on the guide page');
+check((await readState()).lang === 'hi', 'Hindi choice is saved in the student state');
+await page.selectOption('#langSelect', 'ta');
+await page.waitForFunction(() => document.querySelector('#langSelect')?.dataset.lang === 'ta', null, { timeout: 6000 });
+await sleep(280);
+check(/ITR-4 சுகம்/.test(await txt()), 'Tamil option loads its guide title on demand');
+await page.selectOption('#langSelect', 'en');
+await page.waitForFunction(() => document.querySelector('#langSelect')?.dataset.lang === 'en', null, { timeout: 6000 });
+await sleep(280);
+check(/ITR-4 SUGAM/.test(await txt()) && (await page.locator('[data-lang-note]').count()) === 0, 'English option restores English headings');
+check((await readState()).lang === 'en', 'English choice is saved in the student state');
+
+// 26. Keyboard-only path: mock exam options, palette and submit; revision retry.
+async function tabTo(selector, label, max = 170) {
+  for (let i = 0; i < max; i += 1) {
+    await page.keyboard.press('Tab');
+    const hit = await page.evaluate((sel) => {
+      const el = document.activeElement;
+      return Boolean(el && el.matches && el.matches(sel) && el.offsetParent !== null);
+    }, selector);
+    if (hit) {
+      check(true, `${label}: Tab reaches ${selector}`);
+      return true;
+    }
+  }
+  check(false, `${label}: Tab could not reach ${selector}`);
+  return false;
+}
+
+await go('#mock-exam');
+await page.locator('[data-start-mock="accounting"]').focus();
+await page.keyboard.press('Enter');
+await page.waitForSelector('[data-mock-run]', { timeout: 8000 });
+await sleep(250);
+check((await page.locator('[data-mock-q]').count()) === 1, 'keyboard: Enter starts the accounting mock');
+const mockAttemptsBefore = (await readState()).mockExams.attempts.length;
+if (await tabTo('[data-mock-opt]', 'keyboard mock')) {
+  await page.keyboard.press('Enter');
+  await sleep(320);
+  check(/1 answered/.test(await page.locator('[data-mock-progress]').innerText()), 'keyboard: Enter selects the focused answer option');
+}
+if (await tabTo('[data-mock-goto="1"]', 'keyboard mock palette')) {
+  await page.keyboard.press('Enter');
+  await sleep(320);
+  check(/Question 2 of 4/.test(await page.locator('[data-mock-progress]').innerText()), 'keyboard: Enter on a palette button moves to that question');
+}
+if (await tabTo('[data-mock-submit]', 'keyboard mock submit')) {
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.modal [data-ok]', { timeout: 5000 });
+  await page.keyboard.press('Tab');
+  const focusedOk = await page.evaluate(() => document.activeElement?.matches?.('.modal [data-ok]'));
+  check(focusedOk === true, 'keyboard: Tab moves from Cancel to the confirm button');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-mock-attempt-review]', { timeout: 8000 });
+  await sleep(300);
+  check(/\d+ \/ 4/.test(await page.locator('[data-mock-score]').innerText()), 'keyboard: confirm submits the mock and shows the scorecard');
+  check((await readState()).mockExams.attempts.length === mockAttemptsBefore + 1, 'keyboard: submitted mock attempt is saved');
+}
+
+await go('#training?tab=quiz&view=mistakes');
+await page.waitForSelector('[data-rev-card]', { timeout: 8000 });
+await sleep(250);
+const revCard = page.locator('[data-rev-card="acc-equation"]');
+check((await revCard.count()) === 1, 'keyboard: Accounting mistake card is in the revision queue');
+if (await tabTo('[data-rev-card="acc-equation"] [data-rev-opt="1"]', 'keyboard revision')) {
+  await page.keyboard.press('Enter');
+  await sleep(350);
+  check((await revCard.getAttribute('data-rev-resolved')) === 'true', 'keyboard: Enter on the correct option resolves the mistake');
+}
+await auditA11y('a11y revision after keyboard resolve');
+
 // Final error check and summary.
 check(errors.length === 0, `no console/page errors during the run (${errors.slice(0, 5).join(' | ')})`);
 if (failures.length) {

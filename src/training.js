@@ -1,16 +1,7 @@
 import { state, currentStudent } from './store.js';
 import { esc, $$ } from './ui.js';
 import { trainingShell, trainingTabOf, ensureArrays } from './training/common.js';
-import { gstRegPage } from './training/gstreg.js';
-import { gstRetPage, approvedGstins } from './training/gstreturns.js';
-import { itaxPage } from './training/itax.js';
-import { tdsPage } from './training/tds.js';
-import { form26asPage } from './training/form26as.js';
-import { fastdsPage } from './training/fastds.js';
-import { pfesiPage } from './training/pfesi.js';
-import { learnPage } from './training/learn.js';
-import { quizPage } from './training/quiz.js';
-import { labsPage } from './training/labs.js';
+import { approvedGstins } from './training/gstreturns.js';
 import { LEARN_TOPICS, FAQ_ITEMS } from './training/learn-data.js';
 import { LABS } from './training/tutor/labs/catalog.js';
 import { QUIZ_QUESTIONS } from './training/quiz-data.js';
@@ -146,25 +137,29 @@ function trainingHome(params) {
   return { html: homePage(params), mount() {} };
 }
 
+// Each training tab loads its module on demand; the page function is cached
+// after the first open. Home stays in this file.
 const handlers = {
-  home: trainingHome,
-  gstreg: gstRegPage,
-  gstret: gstRetPage,
-  gst2: gstRetPage,
-  itax: itaxPage,
-  tds: tdsPage,
-  '26as': form26asPage,
-  fastds: fastdsPage,
-  pfesi: pfesiPage,
-  learn: learnPage,
-  quiz: quizPage,
-  labs: labsPage,
+  gstreg: () => import('./training/gstreg.js').then((m) => m.gstRegPage),
+  gstret: () => import('./training/gstreturns.js').then((m) => m.gstRetPage),
+  gst2: () => import('./training/gstreturns.js').then((m) => m.gstRetPage),
+  itax: () => import('./training/itax.js').then((m) => m.itaxPage),
+  tds: () => import('./training/tds.js').then((m) => m.tdsPage),
+  '26as': () => import('./training/form26as.js').then((m) => m.form26asPage),
+  fastds: () => import('./training/fastds.js').then((m) => m.fastdsPage),
+  pfesi: () => import('./training/pfesi.js').then((m) => m.pfesiPage),
+  learn: () => import('./training/learn.js').then((m) => m.learnPage),
+  quiz: () => import('./training/quiz.js').then((m) => m.quizPage),
+  labs: () => import('./training/labs.js').then((m) => m.labsPage),
 };
+const handlerCache = {};
 
-function trainingPage(params) {
+async function trainingPage(params) {
   const tab = trainingTabOf(params);
-  const fn = handlers[tab] || trainingHome;
-  return fn(params);
+  const load = handlers[tab];
+  if (!load) return trainingHome(params);
+  if (!handlerCache[tab]) handlerCache[tab] = await load();
+  return handlerCache[tab](params);
 }
 
 export const trainingRoutes = {
