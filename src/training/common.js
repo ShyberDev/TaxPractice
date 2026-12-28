@@ -1,5 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, toast } from '../ui.js';
+import { hasContent, normalizeLang, uiText, languageNative } from '../i18n.js';
 
 export const TRAINING_BANNER = 'TRAINING ONLY. This is not an official portal: it is a practice screen for training purposes only. Nothing is filed or sent anywhere, and the numbers it gives (TRN, ARN, GSTIN, TAN, acknowledgement) are dummy numbers. Anyone who misuses it is personally liable.';
 
@@ -239,6 +240,10 @@ export function portalOfTab(tab) {
 export function trainingShell(params, title, body, { active, wide = false, showTabs = true, titleAttrs = '' } = {}) {
   const act = active || trainingTabOf(params);
   const { portal, theme } = portalOfTab(act);
+  const lang = normalizeLang(state.lang);
+  const reviewNote = hasContent(lang)
+    ? `<div class="inline-note warn-note small" data-content-review-note role="note">${esc(uiText('content.reviewNote', lang, { language: languageNative(lang) }))}</div>`
+    : '';
   return `<div class="portal-wrap ${theme}">
     <div class="portal-strip">
       <div class="portal-id"><span class="portal-emblem">${esc(portal.emblem)}</span>
@@ -251,6 +256,7 @@ export function trainingShell(params, title, body, { active, wide = false, showT
       <div class="toolbar"><a class="btn sm ghost" href="#dashboard">← Dashboard</a><a class="btn sm ghost" href="#training?tab=home">Training Home</a></div>
     </div>
     <div class="training-banner"><b>TRAINING ONLY.</b> ${esc(TRAINING_BANNER.replace('TRAINING ONLY. ', ''))}</div>
+    ${reviewNote}
     ${showTabs ? `<nav class="training-tabs" aria-label="Training tabs">${TABS.map(([key, label]) => `<a class="tab ${act === key ? 'active' : ''}" href="#training?tab=${key}">${esc(label)}</a>`).join('')}</nav>` : ''}
     <div class="${wide ? 'training-wide' : ''}">${body}</div>
   </div>`;

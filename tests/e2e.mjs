@@ -1356,6 +1356,7 @@ await sleep(220);
 check(/ITR-4 సుగమ్/.test(await txt()), 'Telugu option shows the Telugu title on the guide page');
 check(/చిన్న వ్యాపారాలు \(సెకన్ 44AD\)/.test(await page.locator('.guide-main .card p').first().innerText()), 'Telugu option shows the Telugu guide summary');
 check((await page.locator('[data-lang-note]').count()) === 0, 'Telugu guide page no longer says the study text stays in English');
+check(/డ్రాఫ్ట్ మెషిన్ అనువాదం/.test(await page.locator('[data-content-review-note]').innerText()), 'Telugu pages show the translation review hint');
 await go('#training?tab=quiz');
 await sleep(320);
 check(/తెలంగాణ వంటి సాధారణ-కేటగిరీ/.test(await page.locator('.quiz-q').first().innerText()), 'Telugu option shows Telugu quiz questions');

@@ -92,6 +92,7 @@ export const UI_TEXT = {
   'detail.questionPapers': { en: 'Question papers' },
   'detail.englishTitle': { en: 'English title: %title%' },
   'detail.langNote': { en: 'Guide title and headings are shown in %language%. The study text below stays in English.' },
+  'content.reviewNote': { en: 'Draft machine translation. It needs review and suggestions from native %language% speakers. If you can read English, please learn through the English guide too — it is the reference.' },
   'glossary.title': { en: 'Accounting glossary' },
   'glossary.intro': { en: '%n% accounting terms with definition, example, Tally group and double entry.' },
   'glossary.searchPlaceholder': { en: 'Search terms, for example depreciation, voucher or ITC…' },
