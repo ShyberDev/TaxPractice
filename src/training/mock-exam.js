@@ -13,6 +13,7 @@ import {
   formatMockClock, answerMockQuestion, submitMockAttempt, mockReview, mockHistoryStats,
   mockScorecardText, mockAnswerLabel, mockCorrectAnswerLabel,
 } from './mock-data.js';
+import { isMockSectionUnlocked, mockRequirement, FULL_MOCK_PATHS_REQUIRED } from './progression.js';
 
 function ensureMockExams() {
   if (!state.mockExams || typeof state.mockExams !== 'object' || Array.isArray(state.mockExams)) {
@@ -103,18 +104,27 @@ function setupView(active) {
       <a href="#mock-exam">Resume mock exam →</a>
       <span class="small muted">The timer keeps running while you visit other pages.</span>
     </div>` : '';
-  const cards = MOCK_SECTIONS.map((s) => `<article class="card mock-section-card" data-mock-section="${esc(s.id)}">
+  const cards = MOCK_SECTIONS.map((s) => {
+    const unlocked = isMockSectionUnlocked(s.id);
+    const req = unlocked ? null : mockRequirement(s.id);
+    const lockNote = req?.kind === 'paths'
+      ? `Locked · finish ${FULL_MOCK_PATHS_REQUIRED} learning paths (${req.done}/${req.required} done) to unlock the full mock.`
+      : `Locked · finish all guides in ${(req?.categories || []).join(', ')} to unlock this mock.`;
+    return `<article class="card mock-section-card ${unlocked ? '' : 'is-locked'}" data-mock-section="${esc(s.id)}" data-locked="${unlocked ? 'false' : 'true'}">
       <div class="mock-section-top">
         <div>
           <span class="eyebrow">${s.id === 'full' ? 'Full length' : 'Sectional'}</span>
-          <h2>${esc(s.title)}</h2>
+          <h2>${unlocked ? '' : '🔒 '}${esc(s.title)}</h2>
         </div>
-        <div class="mock-section-meta"><span class="badge">${s.count} questions</span><span class="badge warn">${s.durationMin} minutes</span></div>
+        <div class="mock-section-meta"><span class="badge">${s.count} questions</span><span class="badge warn">${s.durationMin} minutes</span>${unlocked ? '' : '<span class="badge warn">Locked</span>'}</div>
       </div>
       <p class="small muted">${esc(s.description)}</p>
       <p class="small muted mock-section-topics">Topics: ${s.categories.map(esc).join(' · ')}</p>
-      <button class="btn sm" type="button" data-start-mock="${esc(s.id)}">${active ? 'Start fresh attempt' : 'Start mock exam'}</button>
-    </article>`).join('');
+      ${unlocked
+        ? `<button class="btn sm" type="button" data-start-mock="${esc(s.id)}">${active ? 'Start fresh attempt' : 'Start mock exam'}</button>`
+        : `<p class="small topic-lock-req">🔒 ${esc(lockNote.replace(/^Locked · /, ''))}</p><a class="btn sm ghost" href="#training?tab=learn">Open Learning Hub</a>`}
+    </article>`;
+  }).join('');
 
   return `<div class="mock-page">
     ${trainingNote()}
@@ -340,6 +350,7 @@ function setupPage(active) {
     mount(root) {
       $$('[data-start-mock]', root).forEach((btn) => btn.addEventListener('click', async () => {
         const sectionId = btn.getAttribute('data-start-mock');
+        if (!isMockSectionUnlocked(sectionId)) return;
         const meta = ensureMockExams();
         if (meta.active) {
           const ok = await confirmDialog(

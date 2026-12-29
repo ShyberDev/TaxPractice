@@ -1,5 +1,5 @@
 import { state, currentStudent } from './store.js';
-import { esc, $$ } from './ui.js';
+import { esc, $, $$ } from './ui.js';
 import { trainingShell, trainingTabOf, ensureArrays } from './training/common.js';
 import { approvedGstins } from './training/gstreturns.js';
 import { LEARN_TOPICS, FAQ_ITEMS } from './training/learn-data.js';
@@ -7,6 +7,11 @@ import { LABS } from './training/tutor/labs/catalog.js';
 import { QUIZ_QUESTIONS } from './training/quiz-data.js';
 import { computeProgress } from './progress.js';
 import { pathCalloutHtml, trackProgressHtml } from './training/path.js';
+import {
+  isPracticeTabUnlocked, practiceTabGuide, lockPanelHtml, isTeacherUnlocked,
+  openTeacherDialog, completedPathCount, PATHS,
+} from './training/progression.js';
+import { guideTitle } from './i18n.js';
 
 export { trainingTabOf };
 
@@ -52,13 +57,18 @@ function homePage(params) {
   const quizAnswered = QUIZ_QUESTIONS.filter((q) => state.quiz?.answered?.[q.id]).length;
   const progress = computeProgress(state);
 
-  const courseCards = courses.map(([tab, group, title, count, label, desc]) => `<div class="card" style="display:flex;flex-direction:column;gap:8px">
-      <div><div class="eyebrow">${esc(group)}</div><h3 style="margin:2px 0 4px">${esc(title)}</h3>
+  const courseCards = courses.map(([tab, group, title, count, label, desc]) => {
+    const locked = !isPracticeTabUnlocked(tab);
+    const req = locked ? practiceTabGuide(tab) : null;
+    return `<div class="card ${locked ? 'is-locked' : ''}" data-module-card="${esc(tab)}" data-locked="${locked ? 'true' : 'false'}" style="display:flex;flex-direction:column;gap:8px">
+      <div><div class="eyebrow">${esc(group)}</div><h3 style="margin:2px 0 4px">${locked ? '🔒 ' : ''}${esc(title)}</h3>
         <p class="small muted" style="margin:0">${esc(desc)}</p></div>
       <div class="small"><b>${count}</b></div>
+      ${locked && req ? `<p class="small topic-lock-req">🔒 Locked · Complete first: <a href="#training?tab=learn&topic=${esc(req.id)}">${esc(guideTitle(req, state.lang))}</a></p>` : ''}
       ${trackProgressHtml(progress, TRACK_BY_TAB[tab])}
-      <div class="toolbar"><a class="btn sm" href="#training?tab=${tab}">${esc(label)}</a>${tab === 'itax' ? '<a class="btn sm ghost" href="#it-portal">Income Tax portal</a><a class="btn sm ghost" href="#itr-utility">ITR Utility</a>' : ''}${tab === 'gstreg' ? '<a class="btn sm ghost" href="#gst-portal">GST portal</a>' : ''}</div>
-    </div>`).join('');
+      <div class="toolbar"><a class="btn sm ${locked ? 'ghost' : ''}" href="#training?tab=${tab}">${locked ? '🔒 ' : ''}${esc(label)}</a>${tab === 'itax' ? '<a class="btn sm ghost" href="#it-portal">Income Tax portal</a><a class="btn sm ghost" href="#itr-utility">ITR Utility</a>' : ''}${tab === 'gstreg' ? '<a class="btn sm ghost" href="#gst-portal">GST portal</a>' : ''}</div>
+    </div>`;
+  }).join('');
 
   const me = currentStudent();
   const guidesDone = learned;
@@ -128,13 +138,26 @@ function homePage(params) {
         <li><b>PF / ESI:</b> register the establishment, add the employees, make the PF return (ECR) and the ESI contribution of a month, and submit and pay the challan.</li>
         <li><b>Learning Hub &amp; Question Bank:</b> read a guide, tick its document checklist, mark it studied, then answer the topic's questions and read the FAQ. Multiple students can each sign in with their own account on this browser.</li>
       </ol>
+    </div>
+
+    <div class="card teacher-card" data-teacher-panel>
+      <div class="card-title-row"><h3 style="margin:0">Teacher unlock</h3><span class="badge ${isTeacherUnlocked() ? 'ok' : ''}" data-teacher-status>${isTeacherUnlocked() ? 'ON — all stages open' : 'Student mode'}${isTeacherUnlocked() ? '' : ` · ${completedPathCount()}/${PATHS.length} paths complete`}</span></div>
+      <p class="small muted" style="margin:6px 0 10px">${isTeacherUnlocked()
+        ? 'Every guide, quiz, lab, practice module, paper and mock is open for this student. Turn it off to return to stage locks.'
+        : 'Students unlock one guide at a time in each path. Teachers can use the secret code to open every stage for a class.'}</p>
+      <div class="toolbar"><button type="button" class="btn sm ghost" data-teacher-access>🔒 Teacher access</button></div>
     </div>`;
 
   return trainingShell(params, 'Training', body, { active: 'home' });
 }
 
 function trainingHome(params) {
-  return { html: homePage(params), mount() {} };
+  return {
+    html: homePage(params),
+    mount(root) {
+      $('[data-teacher-access]', root)?.addEventListener('click', openTeacherDialog);
+    },
+  };
 }
 
 // Each training tab loads its module on demand; the page function is cached
@@ -158,9 +181,27 @@ async function trainingPage(params) {
   const tab = trainingTabOf(params);
   const load = handlers[tab];
   if (!load) return trainingHome(params);
+  if (!isPracticeTabUnlocked(tab)) {
+    const req = practiceTabGuide(tab);
+    const tabLabel = (TAB_LABELS[tab] || 'Practice module');
+    const body = lockPanelHtml({
+      title: `${tabLabel} locked`,
+      message: req ? `Complete “${guideTitle(req, state.lang)}” first. Then this practice module opens.` : 'Finish the first guide in this path to unlock this practice module.',
+      actionHref: req ? `#training?tab=learn&topic=${encodeURIComponent(req.id)}` : '#training?tab=learn',
+      actionLabel: req ? `Open: ${guideTitle(req, state.lang)}` : 'Open Learning Hub',
+      backHref: '#training?tab=home',
+      backLabel: 'Back to Training Home',
+    });
+    return { html: trainingShell(params, tabLabel, body, { active: tab }), mount() {} };
+  }
   if (!handlerCache[tab]) handlerCache[tab] = await load();
   return handlerCache[tab](params);
 }
+
+const TAB_LABELS = {
+  gstreg: 'GST Registration', gstret: 'GST Returns', gst2: 'GSTR-2A / 2B', itax: 'Income Tax',
+  tds: 'TDS / TCS', '26as': 'Form 168 / 26AS', fastds: 'FAST-DS 2026', pfesi: 'PF / ESI',
+};
 
 export const trainingRoutes = {
   training: trainingPage,

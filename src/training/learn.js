@@ -7,6 +7,7 @@ import {
   GLOSSARY_TERMS, glossarySearch, glossaryGroups,
 } from './learn-data.js';
 import { QUIZ_PAPERS, paperById } from './quiz-data.js';
+import { isGuideUnlocked, guideRequirement, lockPanelHtml, isTeacherUnlocked } from './progression.js';
 import {
   guideTitle, glossaryTerm, uiText, normalizeLang, languageNative, isEnglish, langAttrs,
   guideContent, glossaryContent, hasContent,
@@ -27,19 +28,23 @@ function topicCard(t, learned) {
   const title = guideTitle(t, lang());
   const tg = guideContent(t, lang());
   const showEnglish = !isEnglish(lang()) && title !== t.title;
-  return `<article class="topic-card" data-topic-card="${esc(t.id)}" data-cat="${esc(t.category)}">
+  const unlocked = isGuideUnlocked(t.id);
+  const req = unlocked ? null : guideRequirement(t.id);
+  const locked = !unlocked;
+  return `<article class="topic-card ${locked ? 'is-locked' : ''}" data-topic-card="${esc(t.id)}" data-cat="${esc(t.category)}" data-locked="${locked ? 'true' : 'false'}">
     <div class="topic-top">
-      <span class="topic-ico" aria-hidden="true">${esc(t.icon)}</span>
+      <span class="topic-ico" aria-hidden="true">${locked ? '🔒' : esc(t.icon)}</span>
       <span class="badge">${esc(t.category)}</span>
-      ${learned ? `<span class="badge ok">${esc(L('card.studied'))}</span>` : ''}
+      ${learned ? `<span class="badge ok">${esc(L('card.studied'))}</span>` : locked ? '<span class="badge warn topic-lock-badge">Locked</span>' : ''}
     </div>
     <h3><a href="#training?tab=learn&topic=${esc(t.id)}"${A()}>${esc(title)}</a></h3>
     ${showEnglish ? `<div class="small muted topic-en-title">${esc(t.title)}</div>` : ''}
     <p class="small muted topic-summary">${esc(tg.summary)}</p>
+    ${locked && req ? `<p class="small topic-lock-req">🔒 Complete first: <a href="#training?tab=learn&topic=${esc(req.id)}">${esc(guideTitle(req, lang()))}</a></p>` : ''}
     <div class="topic-meta small muted">
       <span>${esc(t.level)}</span><span>·</span><span>${esc(L('card.readMins', { n: t.readMins }))}</span><span>·</span><span>${esc(L('card.documents', { n: t.documents.length }))}</span>
     </div>
-    <div><a class="btn sm soft" href="#training?tab=learn&topic=${esc(t.id)}">${esc(L('card.readGuide'))}</a></div>
+    <div><a class="btn sm ${locked ? 'ghost' : 'soft'}" href="#training?tab=learn&topic=${esc(t.id)}">${locked ? '🔒 Locked' : esc(L('card.readGuide'))}</a></div>
   </article>`;
 }
 
@@ -87,7 +92,7 @@ function hubPage(params) {
       <div class="chip-row" id="learn-cats" role="group" aria-label="Filter by topic">
         ${cats.map((c) => `<button type="button" class="chip ${c === initialCat ? 'active' : ''}" data-learn-cat="${esc(c)}">${esc(c)}</button>`).join('')}
       </div>
-      <div class="small muted" id="learn-count" aria-live="polite">${esc(L('hub.shown', { n: matches.length }))}</div>
+      <div class="small muted" id="learn-count" aria-live="polite">${esc(L('hub.shown', { n: matches.length }))}${!isTeacherUnlocked() ? ' · 🔒 Finish a guide to unlock the next one in that path.' : ' · Teacher unlock is ON — every stage is open.'}</div>
     </div>
 
     <div class="grid three learn-grid" id="learn-grid">${gridHtml(matches)}</div>
@@ -416,6 +421,22 @@ export function learnPage(params) {
         <div class="toolbar"><a class="btn" href="#training?tab=learn">← All guides</a></div></div>`, { active: 'learn' }),
       mount() {},
     };
+  }
+  if (!isGuideUnlocked(t.id)) {
+    const req = guideRequirement(t.id);
+    const title = guideTitle(t, lang());
+    const actionHref = req ? `#training?tab=learn&topic=${encodeURIComponent(req.id)}` : '#training?tab=learn';
+    const actionLabel = req ? `Open: ${guideTitle(req, lang())}` : 'Open Learning Hub';
+    const body = `<div class="page-head" style="margin-bottom:12px"><div><div class="muted small">Learning Hub › ${esc(t.category)} › guide</div><h2${A()}>${esc(title)}</h2></div><div class="toolbar"><a class="btn ghost" href="#training?tab=learn">${esc(L('detail.allGuides'))}</a></div></div>
+      ${lockPanelHtml({
+        title: 'Guide locked',
+        message: req ? `Complete “${guideTitle(req, lang())}” first. Then this guide opens. Each completed guide unlocks the next guide in the same path.` : 'Finish the earlier guide in this path to unlock this guide.',
+        actionHref,
+        actionLabel,
+        backHref: '#training?tab=learn',
+        backLabel: 'View learning paths',
+      })}`;
+    return { html: trainingShell(params, title, body, { active: 'learn', titleAttrs: A() }), mount() {} };
   }
   return { html: detailPage(params, t), mount: (root) => mountDetail(root, t) };
 }

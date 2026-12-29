@@ -7,7 +7,11 @@ import {
 } from './quiz-data.js';
 import { deriveMistakes, answerLabel, correctAnswerLabel } from './revision-data.js';
 import { FAQ_ITEMS, searchFaq } from './learn-data.js';
-import { quizContent, faqContent, normalizeLang } from '../i18n.js';
+import { quizContent, faqContent, normalizeLang, guideTitle } from '../i18n.js';
+import {
+  isQuestionUnlocked, questionRequirement, isPaperUnlocked, paperRequirement,
+  lockPanelHtml, isTeacherUnlocked,
+} from './progression.js';
 
 const lang = () => normalizeLang(state.lang);
 
@@ -85,6 +89,18 @@ function numericHtml(q, entry) {
 }
 
 function cardHtml(q, number, entry) {
+  if (!isQuestionUnlocked(q)) {
+    const req = questionRequirement(q);
+    return `<article class="card quiz-card is-locked" data-qcard="${esc(q.id)}" data-locked="true">
+      <div class="quiz-qhead">
+        <span class="qnum">Q${number}</span>
+        <span class="badge warn">🔒 Locked</span>
+        <span class="badge">${esc(q.cat)}</span>
+        <span class="badge">${esc(q.difficulty)}</span>
+      </div>
+      <p class="lock-line">${req && !isTeacherUnlocked() ? `🔒 Complete the guide first: <a href="#training?tab=learn&topic=${esc(req.id)}">${esc(guideTitle(req, lang()))}</a>` : '🔒 Locked'}</p>
+    </article>`;
+  }
   q = quizContent(q, lang());
   const explain = entry
     ? `<div class="quiz-explain ${entry.correct ? 'ok' : 'bad'}"><b>${entry.correct ? '✓ Correct.' : '✗ Not quite.'}</b> ${esc(q.explain)} <a class="small" href="#training?tab=learn&topic=${esc(q.topicId)}">Read the guide →</a></div>`
@@ -110,6 +126,14 @@ function papersHtml(activePaper) {
   const cards = QUIZ_PAPERS.map((p) => {
     const pr = paperProgress(p.id, state.quiz.answered);
     const active = activePaper === p.id;
+    if (!isPaperUnlocked(p.id)) {
+      const req = paperRequirement(p.id);
+      return `<div class="quiz-paper is-locked" data-paper-locked="${esc(p.id)}" aria-disabled="true">
+        <span class="small muted">${esc(p.category)} · ${p.count} Qs</span>
+        <b>🔒 ${esc(p.title)}</b>
+        <span class="small muted">Locked · finish all ${esc(p.category)} guides (${req ? `${req.done}/${req.total}` : '0/0'} done) to unlock this paper.</span>
+      </div>`;
+    }
     return `<a class="quiz-paper ${active ? 'active' : ''}" href="#training?tab=quiz&paper=${encodeURIComponent(p.id)}" ${active ? 'aria-current="true"' : ''}>
       <span class="small muted">${esc(p.category)} · ${p.count} Qs</span>
       <b>${esc(p.title)} ${pr.complete ? '<span aria-label="complete">✓</span>' : ''}</b>
@@ -155,6 +179,18 @@ function practiceView(params) {
   const cat = !paper && QUIZ_CATEGORIES.includes(params.get('cat')) ? params.get('cat') : 'All';
   const questions = paper ? questionsByPaper(paperId) : questionsByCategory(cat);
   const catHref = (c) => `#training?tab=quiz${c === 'All' ? '' : `&cat=${encodeURIComponent(c)}`}`;
+  if (paper && !isPaperUnlocked(paper.id)) {
+    const req = paperRequirement(paper.id);
+    const lockedHtml = lockPanelHtml({
+      title: 'Practice paper locked',
+      message: `Finish all guides in ${paper.category} first (${req ? `${req.done}/${req.total}` : '0/0'} done). Then this paper opens.`,
+      actionHref: `#training?tab=learn&cat=${encodeURIComponent(paper.category)}`,
+      actionLabel: `Open ${paper.category} guides`,
+      backHref: '#training?tab=quiz',
+      backLabel: 'Back to Question Bank',
+    });
+    return { html: `${subTabs('practice')}${lockedHtml}`, mount() {} };
+  }
   const shown = questions.slice(0, PAGE_SIZE);
   const cards = shown.map((q, i) => cardHtml(q, i + 1, state.quiz.answered[q.id])).join('');
   const emptyPaper = paperParam && !paper
@@ -169,7 +205,7 @@ function practiceView(params) {
         <h2>Test your tax knowledge, one answer at a time.</h2>
         <p class="small muted" style="margin-bottom:0">Choose a practice paper or the full bank. Pick an option, or enter a number for the numerical questions, and get the explanation immediately. Every answer is saved on this browser; each explanation links to the guide that covers it.</p>
       </div>
-      <div class="quiz-score" id="quiz-score" aria-live="polite">${scoreHtml(questions)}</div>
+      <div class="quiz-score" id="quiz-score" aria-live="polite">${scoreHtml(questions.filter(isQuestionUnlocked))}</div>
     </div>
     <h3 class="quiz-subhead">Practice papers</h3>
     ${papersHtml(paperId)}
@@ -197,7 +233,7 @@ function practiceView(params) {
       let filter = '';
       let activeQuestions = questions.slice();
       const paintScore = () => {
-        score.innerHTML = scoreHtml(activeQuestions);
+        score.innerHTML = scoreHtml(activeQuestions.filter(isQuestionUnlocked));
         const tabCount = $('[data-mistakes-count]', root);
         if (tabCount) tabCount.textContent = String(currentMistakes().openCount);
       };

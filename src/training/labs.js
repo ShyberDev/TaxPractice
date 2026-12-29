@@ -9,7 +9,8 @@ import { LABS, CATEGORIES, labById } from './tutor/labs/catalog.js';
 import { labSummary, caseScore, answersMatch, isLabCompleted, labMarkCompleted } from './lab-progress.js';
 import { GLOSSARY_TERMS, glossarySearch, glossaryGroups } from './learn-data.js';
 import { XP_RULES } from '../gamification.js';
-import { labContent, normalizeLang } from '../i18n.js';
+import { labContent, normalizeLang, guideTitle } from '../i18n.js';
+import { isLabUnlocked, labRequirement, lockPanelHtml } from './progression.js';
 
 const lang = () => normalizeLang(state.lang);
 
@@ -107,21 +108,27 @@ function labXpHint(l) {
 function labCardHtml(l) {
   const s = labSummary(l, state.labs.attempts[l.id]);
   const lc = labContent(l, lang());
+  const unlocked = isLabUnlocked(l.id);
+  const req = unlocked ? null : labRequirement(l.id);
   const level = labLevel(l.id);
-  const pct = s.completed ? 100 : s.started ? 45 : 0;
-  return `<a class="lab-card tone-${esc(LAB_TONE[l.category] || 'azure')}" data-lab-card="${esc(l.id)}" data-cat="${esc(l.category)}" data-lab-level="${esc(level)}" href="#training?tab=labs&lab=${encodeURIComponent(l.id)}">
-    <div class="lab-card-top">
-      <span class="lab-mono" aria-hidden="true">${esc(LAB_MONO[l.category] || 'LB')}</span>
+  const pct = s.completed ? 100 : s.started ? 55 : 0;
+  const attrs = `data-lab-card="${esc(l.id)}" data-cat="${esc(l.category)}" data-lab-level="${esc(level)}" data-locked="${unlocked ? 'false' : 'true'}"`;
+  const inner = `<div class="lab-card-top">
+      <span class="lab-mono" aria-hidden="true">${unlocked ? esc(LAB_MONO[l.category] || 'LB') : '🔒'}</span>
       <span class="lab-level-chip level-${esc(level.toLowerCase())}">${esc(level)}</span>
-      <span class="badge ${s.completed ? 'ok' : s.started ? 'warn' : ''}">${esc(s.label)}</span>
+      ${unlocked ? `<span class="badge ${s.completed ? 'ok' : s.started ? 'warn' : ''}">${esc(s.label)}</span>` : '<span class="badge warn">Locked</span>'}
     </div>
     <div class="lab-card-cat small muted">${esc(l.category)} · ${esc(lc.type)}</div>
-    <h3>${esc(lc.title)}</h3>
+    <h3>${unlocked ? esc(lc.title) : `<a href="#training?tab=labs&lab=${encodeURIComponent(l.id)}">🔒 ${esc(lc.title)}</a>`}</h3>
     <p class="small muted">${esc(lc.description)}</p>
+    ${!unlocked && req ? `<p class="small topic-lock-req">🔒 Complete first: <a href="#training?tab=learn&topic=${esc(req.id)}">${esc(guideTitle(req, lang()))}</a></p>` : ''}
     <div class="lab-card-meta small muted"><span>${esc(lc.sourceCount)}</span><span>·</span><span>${l.minutes} min</span></div>
     <div class="meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
-    <div class="lab-card-foot"><span class="lab-xp">${esc(labXpHint(l))}</span><span class="lab-open">Open lab →</span></div>
-  </a>`;
+    <div class="lab-card-foot"><span class="lab-xp">${esc(labXpHint(l))}</span>${unlocked ? '<span class="lab-open">Open lab →</span>' : '<span class="lab-open">Locked</span>'}</div>`;
+  if (unlocked) {
+    return `<a class="lab-card tone-${esc(LAB_TONE[l.category] || 'azure')}" ${attrs} href="#training?tab=labs&lab=${encodeURIComponent(l.id)}">${inner}</a>`;
+  }
+  return `<article class="lab-card tone-${esc(LAB_TONE[l.category] || 'azure')} is-locked" ${attrs}>${inner}</article>`;
 }
 
 function catalogueHtml() {
@@ -824,6 +831,20 @@ export function labsPage(params) {
       html: trainingShell(params, 'Practice Labs', `<div class="card"><h2 style="margin-top:0">Lab not found</h2><p class="small muted">There is no practice lab with that name.</p><div class="toolbar"><a class="btn" href="#training?tab=labs">← All labs</a></div></div>`, { active: 'labs' }),
       mount() {},
     };
+  }
+  if (!isLabUnlocked(lab.id)) {
+    const req = labRequirement(lab.id);
+    const lc = labContent(lab, lang());
+    const body = `<div class="page-head" style="margin-bottom:12px"><div><div class="muted small">Practice Labs › ${esc(lab.category)}</div><h2>🔒 ${esc(lc.title)}</h2></div><div class="toolbar"><a class="btn ghost" href="#training?tab=labs">← All labs</a></div></div>
+      ${lockPanelHtml({
+        title: 'Lab locked',
+        message: req ? `Complete “${guideTitle(req, lang())}” first. Then this practice lab opens.` : 'Finish the first guide in this path to unlock this lab.',
+        actionHref: req ? `#training?tab=learn&topic=${encodeURIComponent(req.id)}` : '#training?tab=learn',
+        actionLabel: req ? `Open: ${guideTitle(req, lang())}` : 'Open Learning Hub',
+        backHref: '#training?tab=labs',
+        backLabel: 'View all labs',
+      })}`;
+    return { html: trainingShell(params, lc.title, body, { active: 'labs' }), mount() {} };
   }
   const attempt = ensureLabAttempt(lab.id);
   return {

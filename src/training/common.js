@@ -1,6 +1,7 @@
 import { state, save, uid } from '../store.js';
 import { esc, toast } from '../ui.js';
 import { hasContent, normalizeLang, uiText, languageNative } from '../i18n.js';
+import { isPracticeTabUnlocked } from './progression.js';
 
 export const TRAINING_BANNER = 'TRAINING ONLY. This is not an official portal: it is a practice screen for training purposes only. Nothing is filed or sent anywhere, and the numbers it gives (TRN, ARN, GSTIN, TAN, acknowledgement) are dummy numbers. Anyone who misuses it is personally liable.';
 
@@ -257,7 +258,10 @@ export function trainingShell(params, title, body, { active, wide = false, showT
     </div>
     <div class="training-banner"><b>TRAINING ONLY.</b> ${esc(TRAINING_BANNER.replace('TRAINING ONLY. ', ''))}</div>
     ${reviewNote}
-    ${showTabs ? `<nav class="training-tabs" aria-label="Training tabs">${TABS.map(([key, label]) => `<a class="tab ${act === key ? 'active' : ''}" href="#training?tab=${key}">${esc(label)}</a>`).join('')}</nav>` : ''}
+    ${showTabs ? `<nav class="training-tabs" aria-label="Training tabs">${TABS.map(([key, label]) => {
+      const locked = !isPracticeTabUnlocked(key);
+      return `<a class="tab ${act === key ? 'active' : ''}${locked ? ' is-locked' : ''}" href="#training?tab=${key}" data-tab-locked="${locked ? 'true' : 'false'}">${locked ? '🔒 ' : ''}${esc(label)}</a>`;
+    }).join('')}</nav>` : ''}
     <div class="${wide ? 'training-wide' : ''}">${body}</div>
   </div>`;
 }

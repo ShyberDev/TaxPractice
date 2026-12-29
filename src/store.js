@@ -97,6 +97,7 @@ export function defaultState(userId = DEMO_USER, name = DEMO_NAME) {
     learn: { learned: {}, checks: {}, lastTopic: '' },
     labs: { attempts: {} },
     mockExams: { active: null, attempts: [] },
+    progression: { teacherUnlocked: false },
     classroom: { assignments: [] },
     gamification: emptyGamification(),
     training: freshTraining(),
@@ -146,6 +147,7 @@ function mergeDefaults(base, saved) {
   out.learn = { ...base.learn, ...plainObject(saved.learn), learned: { ...plainObject(saved.learn?.learned) }, checks: { ...plainObject(saved.learn?.checks) } };
   out.labs = normalizeLabs(saved.labs);
   out.mockExams = normalizeMockExams(saved.mockExams);
+  out.progression = { teacherUnlocked: Boolean(plainObject(saved.progression).teacherUnlocked) };
   out.classroom = normalizeClassroom(saved.classroom);
   out.gamification = normalizeGamification(saved.gamification);
   out.training = { ...base.training, ...plainObject(saved.training) };
@@ -360,6 +362,8 @@ export function resetAll() {
   const { userId, name } = currentStudent();
   const fresh = freshStateFor(userId, name);
   fresh.session.loggedIn = true;
+  // A teacher unlock stays on after a student data reset; use Teacher access to turn it off.
+  fresh.progression.teacherUnlocked = Boolean(state.progression?.teacherUnlocked);
   applyState(fresh);
   save();
 }

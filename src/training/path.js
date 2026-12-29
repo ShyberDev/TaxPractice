@@ -7,6 +7,7 @@ import { computeProgress } from '../progress.js';
 import { scenarioById } from '../scenarios.js';
 import { esc } from '../ui.js';
 import { trainingShell } from './common.js';
+import { hrefLockInfo } from './progression.js';
 
 const STATUS = {
   done: { icon: '✓', label: 'Done' },
@@ -20,16 +21,18 @@ function statusMarkup(status) {
 }
 
 function stepNode(step) {
-  const meta = STATUS[step.status] || STATUS.upcoming;
-  const action = step.done ? 'Review' : 'Open';
-  return `<li class="path-step is-${esc(step.status)}" data-step="${esc(step.id)}" data-step-status="${esc(step.status)}">
+  const lock = step.done ? null : hrefLockInfo(step.href);
+  const meta = lock ? { icon: '🔒', label: 'Locked' } : (STATUS[step.status] || STATUS.upcoming);
+  const action = step.done ? 'Review' : lock ? '🔒 Locked' : 'Open';
+  return `<li class="path-step is-${esc(step.status)}${lock ? ' is-locked' : ''}" data-step="${esc(step.id)}" data-step-status="${esc(step.status)}" data-step-locked="${lock ? 'true' : 'false'}">
     <span class="path-step-icon" aria-hidden="true">${meta.icon}</span>
     <div class="path-step-main">
       <div class="path-step-head">
-        <span class="path-step-status">${statusMarkup(step.status)}</span>
+        <span class="path-step-status">${lock ? '🔒 Locked' : statusMarkup(step.status)}</span>
         <h3>${esc(step.title)}</h3>
       </div>
       <p class="small muted path-step-detail">${esc(step.detail)}</p>
+      ${lock ? `<p class="small topic-lock-req">🔒 ${esc(lock.message)}</p>` : ''}
       <a class="btn sm ${step.done ? 'ghost' : ''}" href="${esc(step.href)}" aria-label="${action} step: ${esc(step.title)}">${action}</a>
     </div>
   </li>`;
@@ -82,7 +85,7 @@ export function pathPage(params) {
         </div>
       </div>
       <div class="meter" aria-hidden="true"><span style="width:${overall.pct}%"></span></div>
-      <p class="small muted path-hero-note" style="margin:10px 0 0">Steps tick off automatically from records you save in the books, training modules, Learning Hub and Question Bank — there is nothing to mark manually. The next step is only a suggestion: every step link stays open at any time. Only the 29 core steps count toward this overall percentage; the optional tracks (FAST-DS 2026 and Exercise Files) are tracked separately.</p>
+      <p class="small muted path-hero-note" style="margin:10px 0 0">Steps tick off automatically from records you save in the books, training modules, Learning Hub and Question Bank — there is nothing to mark manually. The next step is only a suggestion; a locked step opens after you finish the listed guide. Only the 29 core steps count toward this overall percentage; the optional tracks (FAST-DS 2026 and Exercise Files) are tracked separately.</p>
       ${nextStep ? `<p class="small path-hero-next" style="margin:8px 0 0"><b>Next up:</b> ${esc(nextStep.title)} <span class="muted">· ${esc(nextStep.trackTitle)}${nextStep.optional ? ' (optional)' : ''}</span> · <a href="${esc(nextStep.href)}">open step →</a></p>` : '<p class="small path-hero-next" style="margin:8px 0 0"><b>All steps complete.</b> Review anything below whenever you want.</p>'}
     </section>
 

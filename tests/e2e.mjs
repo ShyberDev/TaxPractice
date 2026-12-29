@@ -150,6 +150,16 @@ await click('#demoBtn');
 await page.waitForSelector('#sidebar', { timeout: 8000 });
 await sleep(200);
 check(/Dashboard/.test(await txt()), 'demo login opens the app');
+// Most flows below need every stage open. The lock flow gets its own section near the end.
+await page.evaluate(() => {
+  const key = 'taxpractice.state.v1';
+  const data = JSON.parse(localStorage.getItem(key) || '{}');
+  data.progression = { teacherUnlocked: true };
+  localStorage.setItem(key, JSON.stringify(data));
+});
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('#sidebar', { timeout: 8000 });
+await sleep(160);
 
 // 2. Route smoke test (desktop).
 const smoke = [
@@ -1446,6 +1456,96 @@ if (await tabTo('[data-rev-card="acc-equation"] [data-rev-opt="1"]', 'keyboard r
   check((await revCard.getAttribute('data-rev-resolved')) === 'true', 'keyboard: Enter on the correct option resolves the mistake');
 }
 await auditA11y('a11y revision after keyboard resolve');
+
+// 27. Learning path stage locks and the hidden teacher unlock switch.
+await page.evaluate(() => {
+  const key = 'taxpractice.state.v1';
+  const data = JSON.parse(localStorage.getItem(key) || '{}');
+  data.learn = { learned: {}, checks: {}, lastTopic: '' };
+  data.quiz = { answered: {}, sessions: [] };
+  data.labs = { attempts: {} };
+  data.mockExams = { active: null, attempts: [] };
+  data.progression = { teacherUnlocked: false };
+  localStorage.setItem(key, JSON.stringify(data));
+});
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('.content, .login-wrap', { timeout: 8000 });
+await sleep(200);
+await go('#training?tab=learn');
+await sleep(280);
+check((await page.locator('[data-topic-card="gst-registration"]').getAttribute('data-locked')) === 'false', 'lock: first GST guide starts open');
+check((await page.locator('[data-topic-card="gst-returns"]').getAttribute('data-locked')) === 'true', 'lock: second GST guide starts locked');
+check((await page.locator('[data-topic-card="itr-1"]').getAttribute('data-locked')) === 'false', 'lock: first Income Tax guide starts open');
+check((await page.locator('[data-topic-card="itr-2"]').getAttribute('data-locked')) === 'true', 'lock: second Income Tax guide starts locked');
+check(/🔒/.test(await page.locator('[data-topic-card="gst-returns"]').innerText()), 'lock: locked guide card shows a lock symbol');
+await go('#training?tab=learn&topic=gst-returns');
+await sleep(240);
+check((await page.locator('[data-lock-card]').count()) === 1, 'lock: locked guide URL shows a lock page');
+check((await page.locator('[data-lock-card] a[href="#training?tab=learn&topic=gst-registration"]').count()) === 1, 'lock: lock page links to the guide to finish first');
+await go('#training?tab=learn&topic=gst-registration');
+await sleep(240);
+await click('[data-mark-learned]');
+await sleep(300);
+await go('#training?tab=learn&topic=gst-returns');
+await sleep(240);
+check((await page.locator('[data-lock-card]').count()) === 0, 'lock: studying a guide opens the next guide in that path');
+await go('#training?tab=learn');
+await sleep(260);
+check((await page.locator('[data-topic-card="gst-composition"]').getAttribute('data-locked')) === 'true', 'lock: the third guide stays locked until the second is studied');
+await go('#training?tab=quiz&cat=GST');
+await sleep(260);
+check((await page.locator('[data-qcard="gst-goods-threshold"]').getAttribute('data-locked')) !== 'true', 'lock: questions for a studied guide open');
+check((await page.locator('.quiz-card.is-locked').count()) > 0, 'lock: questions for other guides show a lock card');
+await go('#training?tab=quiz&paper=gst-basics-30');
+await sleep(240);
+check((await page.locator('[data-lock-card]').count()) === 1, 'lock: practice paper stays locked until its whole path is complete');
+await go('#training?tab=itax');
+await sleep(240);
+check((await page.locator('[data-lock-card]').count()) === 1, 'lock: practice module stays locked until its guide is studied');
+check((await page.locator('a.tab.is-locked').count()) > 0, 'lock: locked practice tabs show a lock');
+await go('#training?tab=labs&lab=house-property');
+await sleep(260);
+check((await page.locator('[data-lock-card]').count()) === 1, 'lock: linked lab stays locked until its guide is studied');
+await go('#training?tab=labs');
+await sleep(260);
+check((await page.locator('[data-lab-card="house-property"]').getAttribute('data-locked')) === 'true', 'lock: lab catalogue shows locked labs');
+await go('#mock-exam?view=setup');
+await sleep(260);
+check((await page.locator('[data-mock-section="full"]').getAttribute('data-locked')) === 'true' && (await page.locator('[data-start-mock="full"]').count()) === 0, 'lock: full mock stays locked until three paths are complete');
+await go('#path');
+await sleep(240);
+check((await page.locator('.path-step.is-locked').count()) > 0, 'lock: Learning Path steps show a lock until their guide is studied');
+await go('#training');
+await sleep(240);
+check(/Student mode/.test(await page.locator('[data-teacher-status]').innerText()), 'lock: Training Home shows student mode');
+check((await page.locator('[data-module-card="gstreg"]').getAttribute('data-locked')) === 'false', 'lock: a studied guide opens its practice module card');
+check((await page.locator('[data-module-card="itax"]').getAttribute('data-locked')) === 'true', 'lock: other practice module cards show a lock');
+await click('[data-teacher-access]');
+await page.waitForSelector('#teacher-code', { timeout: 5000 });
+await page.fill('#teacher-code', 'wrong-code');
+await page.locator('#teacher-unlock-form button[type="submit"]').click();
+await sleep(200);
+check(!(await page.locator('[data-teacher-error]').getAttribute('hidden')), 'lock: wrong teacher code shows an error');
+await page.fill('#teacher-code', 'TP-TEACHER-2026');
+await page.locator('#teacher-unlock-form button[type="submit"]').click();
+await sleep(350);
+check(/ON — all stages open/.test(await page.locator('[data-teacher-status]').innerText()), 'lock: correct teacher code turns on the teacher switch');
+await go('#training?tab=learn&topic=itr-2');
+await sleep(240);
+check((await page.locator('[data-lock-card]').count()) === 0, 'lock: teacher unlock opens any guide');
+await go('#mock-exam?view=setup');
+await sleep(240);
+check((await page.locator('[data-start-mock="full"]').count()) === 1, 'lock: teacher unlock opens mock tests');
+await go('#training');
+await sleep(240);
+await click('[data-teacher-access]');
+await page.waitForSelector('[data-teacher-off]', { timeout: 5000 });
+await click('[data-teacher-off]');
+await sleep(300);
+check(/Student mode/.test(await page.locator('[data-teacher-status]').innerText()), 'lock: teacher switch can be turned off again');
+await go('#training?tab=learn');
+await sleep(260);
+check((await page.locator('[data-topic-card="itr-2"]').getAttribute('data-locked')) === 'true', 'lock: turning off the teacher switch locks stages again');
 
 // Final error check and summary.
 check(errors.length === 0, `no console/page errors during the run (${errors.slice(0, 5).join(' | ')})`);

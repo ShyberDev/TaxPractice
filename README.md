@@ -13,6 +13,7 @@ An offline-friendly, installable browser practice platform for students of India
 - **FAST-DS 2026:** practice deposit screens and computation.
 - **PF / ESI:** establishment setup, employees, salary calculation and ECR practice.
 - **Learning Hub:** six modules, staged lessons, quizzes, guides, glossary and FAQ.
+- **Stage locks and learning paths:** the eight subjects are separate paths. Only the first guide of each path starts open; marking a guide studied unlocks the next guide in that path, its quiz questions and its linked lab. A practice paper unlocks when all guides in its path are complete. Sectional mocks unlock with their paths and the full mock unlocks after three complete paths. A hidden Teacher access switch on Training Home opens every stage for a class.
 - **Practice Labs:** 20 hands-on labs — case workbooks, calculators, simulators, vouchers, applied accounting, final accounts and glossary.
 - **Sample Documents:** 19 marked practice papers across seven taxpayers, plus 25 profession samples and 11 practice lab names, with search, taxpayer and profession filters.
 - **Right to Know:** 43 real-world tax and compliance scenarios (35 solved and 8 unsolved) and 157 plain-language legal terms across GST, Income Tax, TDS, MSME and company compliance.
