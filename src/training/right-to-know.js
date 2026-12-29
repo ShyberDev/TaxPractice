@@ -724,7 +724,7 @@ export function rightToKnowPage(params) {
     </div>
 
     <div class="card learn-tools rtk-tools">
-      <form class="learn-search" role="search" onsubmit="return false">
+      <form class="learn-search" role="search">
         <span class="search-ico" aria-hidden="true">⌕</span>
         <input id="rtk-search" type="search" value="${esc(initialQ)}" placeholder="Search issues and legal terms — try &quot;139(9)&quot;, &quot;GSTR-2B&quot;, &quot;TDS&quot;, &quot;penalty&quot;, &quot;AIS&quot;…" aria-label="Search Right to Know" autocomplete="off">
       </form>
@@ -760,6 +760,7 @@ export function rightToKnowPage(params) {
     html: `<div class="rtk-page">${body}</div>`,
     mount(root) {
       const input = $('#rtk-search', root);
+      input?.closest('form')?.addEventListener('submit', (e) => e.preventDefault());
       const count = $('#rtk-count', root);
       const empty = $('#rtk-empty', root);
       const termEmpty = $('#rtk-term-empty', root);

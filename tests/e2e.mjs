@@ -89,6 +89,8 @@ const context = await browser.newContext({
   permissions: ['clipboard-read', 'clipboard-write'],
 });
 const page = await context.newPage();
+// Serve axe-core as a same-origin script so the strict CSP allows it.
+if (AXE_SOURCE) await context.route(BASE + '__axe.js', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: AXE_SOURCE }));
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
 
@@ -122,7 +124,7 @@ async function noOverflow(label) {
 }
 async function auditA11y(label) {
   if (!AXE_SOURCE) { check(false, `${label}: axe-core not installed (run npm ci)`); return; }
-  await page.addScriptTag({ content: AXE_SOURCE });
+  await page.addScriptTag({ url: BASE + '__axe.js' });
   const violations = await page.evaluate(async () => {
     const res = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] } });
     return res.violations.map((v) => ({

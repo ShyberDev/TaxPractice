@@ -73,3 +73,11 @@ This repository is served directly by GitHub Pages from the `main` branch root. 
 ## Disclaimer
 
 This is a training-only practice platform. It is not the Income Tax, GST, EPFO or ESIC portal. Statutory rates and rules are simplified for practice. Verify against the current Act, Rules and official notifications before any real filing or payment.
+
+## License
+
+Copyright (c) 2026 ShyberDev. All rights reserved. See [LICENSE](LICENSE). The code and study content are not open source; do not copy or redistribute them without written permission.
+
+## Search and sharing
+
+The page includes a canonical URL, Open Graph and Twitter cards, JSON-LD structured data, a static no-script landing summary, `robots.txt` and `sitemap.xml` for search engines. Update the canonical URL if the site moves to a custom domain.

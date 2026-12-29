@@ -3,7 +3,7 @@
 // Paths are relative to this file so the same worker works at a domain root
 // and under the GitHub Pages project path. Bump CACHE_VERSION on releases.
 
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 const CACHE_PREFIX = 'taxpractice-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const SCOPE_URL = new URL('./', self.location).href;
@@ -160,12 +160,37 @@ async function cachedFallback(request) {
   return Response.error();
 }
 
+// Static app files are served from the versioned cache first, so repeat
+// visits and tab switches are fast and work offline. A new CACHE_VERSION
+// installs a fresh cache and removes the old one.
+async function cacheFirst(request) {
+  const cached = await caches.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response && response.ok) {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(request, response.clone());
+    } catch {
+      // Ignore cache write failures (for example quota limits).
+    }
+  }
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Network-first keeps online visits fresh; cache acts as the offline copy.
+  const staticFile = /\.(?:js|css|svg|png|webmanifest)$/i.test(url.pathname)
+    || ['script', 'style', 'image', 'font', 'manifest'].includes(request.destination);
+  if (staticFile && request.mode !== 'navigate') {
+    event.respondWith(cacheFirst(request).catch(() => cachedFallback(request)));
+    return;
+  }
+  // Pages stay network-first so online visits get fresh HTML; the cache is
+  // the offline fallback.
   const network = fetch(request).then(async (response) => {
     if (response && response.ok) {
       try {

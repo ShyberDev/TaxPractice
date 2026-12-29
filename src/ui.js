@@ -186,6 +186,9 @@ export function printView(title, html) {
   if (!win) { toast('Allow pop-ups to print'); return; }
   win.document.write(`<!doctype html><html><head><title>${esc(title)}</title>
     <style>body{font-family:Georgia,serif;padding:32px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #bbb;padding:8px;text-align:left;font-size:13px}td.num,th.num{text-align:right}.muted{color:#555;font-size:12px}.box{border:1px solid #999;padding:14px;margin-top:14px}</style>
-    </head><body>${html}<script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`);
+    </head><body>${html}</body></html>`);
   win.document.close();
+  try { win.opener = null; } catch { /* ignore */ }
+  win.focus();
+  setTimeout(() => { try { win.print(); } catch { /* ignore */ } }, 250);
 }

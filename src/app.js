@@ -165,7 +165,7 @@ function sidebarHtml(route, params) {
       }
       return `<div class="nav-group">${esc(section.group)}</div>${linksHtml(section)}`;
     }).join('')}
-    <div class="side-foot">Offline practice build · nothing is filed on any government portal.</div>
+    <div class="side-foot">© 2026 TaxPractice · All rights reserved. Offline practice build · nothing is filed on any government portal.</div>
   </aside>`;
 }
 

@@ -1090,7 +1090,7 @@ export function sampleDocumentsPage() {
     </section>
 
     <div class="card learn-tools doc-search-box">
-      <form class="learn-search" role="search" onsubmit="return false">
+      <form class="learn-search" role="search">
         <span class="search-ico" aria-hidden="true">⌕</span>
         <input id="doc-search" type="search" placeholder="Search papers — try &quot;Ravi Teja&quot;, &quot;payslip&quot;, &quot;TDS&quot;, &quot;passbook&quot;, &quot;restaurant&quot;, &quot;AAAPR6789C&quot;…" aria-label="Search sample documents" autocomplete="off">
       </form>
@@ -1123,7 +1123,7 @@ export function sampleDocumentsPage() {
     </div>
 
     <div class="card learn-tools rtk-tools">
-      <form class="learn-search" role="search" onsubmit="return false">
+      <form class="learn-search" role="search">
         <span class="search-ico" aria-hidden="true">⌕</span>
         <input id="prof-search" type="search" placeholder="Search professions — try &quot;doctor&quot;, &quot;CA&quot;, &quot;lawyer&quot;, &quot;police&quot;, &quot;Rapido&quot;, &quot;B2B&quot;, &quot;foreign&quot;, &quot;NGO&quot;, &quot;museum&quot;…" aria-label="Search profession samples" autocomplete="off">
       </form>
@@ -1142,6 +1142,7 @@ export function sampleDocumentsPage() {
     html: `<div class="docs-page">${body}</div>`,
     mount(root) {
       const input = $('#doc-search', root);
+      input?.closest('form')?.addEventListener('submit', (e) => e.preventDefault());
       const count = $('#doc-count', root);
       const docEmpty = $('#doc-empty', root);
       const docCards = [...root.querySelectorAll('.doc-card')];
@@ -1173,6 +1174,7 @@ export function sampleDocumentsPage() {
       }));
 
       const profInput = $('#prof-search', root);
+      profInput?.closest('form')?.addEventListener('submit', (e) => e.preventDefault());
       const profCount = $('#prof-count', root);
       const profEmpty = $('#prof-empty', root);
       const profCards = [...root.querySelectorAll('.prof-card')];

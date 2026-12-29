@@ -116,7 +116,7 @@ function invoiceFromLines(lines, { sameState, date, buyerState }) {
 // ---------------------------------------------------------------------------
 export function salesPage() {
   const rows = [...state.invoices].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((inv) => [
-    `<a href="#invoice" onclick="return false" class="mono">${esc(inv.no)}</a>`,
+    `<span class="mono">${esc(inv.no)}</span>`,
     dmy(inv.date), esc(inv.buyerName || '—'),
     `<span class="muted small">${esc(inv.paymentMode || '—')}</span>`,
     `<span class="num">${fmtINR(inv.total)}</span>`,

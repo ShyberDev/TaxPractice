@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /tests/
+Disallow: /tools/
+Disallow: /docs/
+Disallow: /test-results/
+Disallow: /node_modules/
+Disallow: /package.json
+Disallow: /package-lock.json
+
+Sitemap: https://shyberdev.github.io/TaxPractice/sitemap.xml
