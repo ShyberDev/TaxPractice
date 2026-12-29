@@ -3,10 +3,44 @@
 // Paths are relative to this file so the same worker works at a domain root
 // and under the GitHub Pages project path. Bump CACHE_VERSION on releases.
 
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v12';
 const CACHE_PREFIX = 'taxpractice-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 const SCOPE_URL = new URL('./', self.location).href;
+
+// Security headers for every same-origin response the worker handles.
+// GitHub Pages does not let the site set response headers, so the worker
+// adds them for the installed app; server.mjs sends the same set locally.
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()',
+};
+const FRAME_POLICY = "frame-ancestors 'none'";
+
+function hardenResponse(response, navigation = false) {
+  if (!response) return response;
+  try {
+    const headers = new Headers(response.headers);
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+    if (navigation) {
+      const existing = headers.get('Content-Security-Policy') || '';
+      if (!/frame-ancestors/i.test(existing)) {
+        headers.set('Content-Security-Policy', existing ? `${existing}; ${FRAME_POLICY}` : FRAME_POLICY);
+      }
+    }
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  } catch {
+    return response;
+  }
+}
 
 const PRECACHE = [
   './',
@@ -186,7 +220,9 @@ self.addEventListener('fetch', (event) => {
   const staticFile = /\.(?:js|css|svg|png|webmanifest)$/i.test(url.pathname)
     || ['script', 'style', 'image', 'font', 'manifest'].includes(request.destination);
   if (staticFile && request.mode !== 'navigate') {
-    event.respondWith(cacheFirst(request).catch(() => cachedFallback(request)));
+    event.respondWith(
+      cacheFirst(request).catch(() => cachedFallback(request)).then((response) => hardenResponse(response)),
+    );
     return;
   }
   // Pages stay network-first so online visits get fresh HTML; the cache is
@@ -202,5 +238,5 @@ self.addEventListener('fetch', (event) => {
     }
     return response;
   });
-  event.respondWith(network.catch(() => cachedFallback(request)));
+  event.respondWith(network.catch(() => cachedFallback(request)).then((response) => hardenResponse(response, true)));
 });

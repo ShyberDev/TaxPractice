@@ -184,11 +184,19 @@ export function numVal(v, fallback = 0) {
 export function printView(title, html) {
   const win = window.open('', '_blank', 'width=900,height=700');
   if (!win) { toast('Allow pop-ups to print'); return; }
-  win.document.write(`<!doctype html><html><head><title>${esc(title)}</title>
-    <style>body{font-family:Georgia,serif;padding:32px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #bbb;padding:8px;text-align:left;font-size:13px}td.num,th.num{text-align:right}.muted{color:#555;font-size:12px}.box{border:1px solid #999;padding:14px;margin-top:14px}</style>
-    </head><body>${html}</body></html>`);
-  win.document.close();
+  // Cut the link back to this page and block scripts in the print window.
   try { win.opener = null; } catch { /* ignore */ }
+  const doc = win.document;
+  doc.title = title;
+  const csp = doc.createElement('meta');
+  csp.setAttribute('http-equiv', 'Content-Security-Policy');
+  csp.setAttribute('content', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+  const style = doc.createElement('style');
+  style.textContent = 'body{font-family:Georgia,serif;padding:32px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #bbb;padding:8px;text-align:left;font-size:13px}td.num,th.num{text-align:right}.muted{color:#555;font-size:12px}.box{border:1px solid #999;padding:14px;margin-top:14px}';
+  doc.head.append(csp, style);
+  const body = doc.createElement('div');
+  body.innerHTML = html;
+  doc.body.appendChild(body);
   win.focus();
   setTimeout(() => { try { win.print(); } catch { /* ignore */ } }, 250);
 }

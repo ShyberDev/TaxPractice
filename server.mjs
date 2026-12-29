@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -13,14 +13,32 @@ const types = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+};
+
+// Same security headers that sw.js adds on the live site. The full CSP lives
+// in index.html; this header adds the frame rule that a meta tag cannot set.
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()',
+  'Content-Security-Policy': "frame-ancestors 'none'",
 };
 
 createServer(async (req, res) => {
   try {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    // Never serve hidden files or folders such as .git, .github or .cache.
+    if (urlPath.split('/').includes('..') || urlPath.split('/').some((part) => part.startsWith('.'))) {
+      res.writeHead(403, SECURITY_HEADERS); res.end('Forbidden'); return;
+    }
     let filePath = normalize(join(root, urlPath === '/' ? 'index.html' : urlPath));
-    if (!filePath.startsWith(root)) {
-      res.writeHead(403); res.end('Forbidden'); return;
+    if (!filePath.startsWith(root.endsWith(sep) ? root : root + sep)) {
+      res.writeHead(403, SECURITY_HEADERS); res.end('Forbidden'); return;
     }
     const info = await stat(filePath).catch(() => null);
     if (info?.isDirectory()) filePath = join(filePath, 'index.html');
@@ -28,10 +46,11 @@ createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': types[extname(filePath)] || 'application/octet-stream',
       'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS,
     });
     res.end(data);
   } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     res.end('Not found');
   }
 }).listen(port, () => {

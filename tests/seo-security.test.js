@@ -25,6 +25,10 @@ test('index.html has a strict CSP that matches the JSON-LD block', () => {
   assert.match(policy, /object-src 'none'/);
   assert.match(policy, /base-uri 'self'/);
   assert.match(policy, /form-action 'self'/);
+  assert.match(policy, /script-src-attr 'none'/);
+  assert.match(policy, /frame-src 'none'/);
+  assert.match(policy, /connect-src 'self'/);
+  assert.match(policy, /worker-src 'self'/);
   assert.ok(!/script-src[^;]*'unsafe-inline'/.test(policy), 'script-src must not allow unsafe-inline');
   const ld = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
   assert.ok(ld, 'JSON-LD block missing');
@@ -82,6 +86,104 @@ test('source has no inline event handlers and service worker serves static files
   }
   const sw = read('sw.js');
   assert.match(sw, /async function cacheFirst/);
-  assert.match(sw, /event\.respondWith\(cacheFirst\(request\)/);
+  assert.match(sw, /event\.respondWith\(\s*cacheFirst\(request\)/);
   assert.match(sw, /request\.mode !== 'navigate'/);
+});
+
+test('index.html loads no third-party code, frames or remote resources', () => {
+  const html = read('index.html');
+  assert.ok(!/<(?:iframe|object|embed|base)\b/i.test(html), 'frames, plugins and base tags are not allowed');
+  const scripts = html.match(/<script\b[^>]*>/gi) || [];
+  assert.equal(scripts.length, 2, 'only the app module and JSON-LD script are expected');
+  const appScripts = scripts.filter((tag) => !/type="application\/ld\+json"/i.test(tag));
+  assert.equal(appScripts.length, 1);
+  assert.match(appScripts[0], /type="module" src="src\/app\.js"/);
+  for (const tag of scripts) {
+    const src = /\bsrc="([^"]+)"/.exec(tag);
+    if (src) assert.ok(!/^(?:https?:)?\/\//i.test(src[1]), 'script src must be same-origin');
+  }
+  for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
+    const rel = /rel="([^"]+)"/.exec(tag)?.[1] || '';
+    const href = /href="([^"]+)"/.exec(tag)?.[1] || '';
+    if (rel === 'canonical') {
+      assert.equal(href, 'https://shyberdev.github.io/TaxPractice/');
+      continue;
+    }
+    assert.ok(!/^(?:https?:)?\/\//i.test(href), `external resource link not allowed: ${tag}`);
+  }
+  const css = read('styles.css');
+  assert.ok(!/url\(\s*['"]?https?:/i.test(css), 'CSS must not load remote resources');
+  assert.ok(!/@import\s+(?:url\()?['"]?https?:/i.test(css), 'CSS must not import remote styles');
+});
+
+test('runtime code makes no network calls and runs no dynamic or hidden code', () => {
+  const files = walk('src/', '.js');
+  const alwaysBanned = [
+    [/\bfetch\s*\(/, 'fetch call'],
+    [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],
+    [/\bWebSocket\b/, 'WebSocket'],
+    [/\bEventSource\b/, 'EventSource'],
+    [/\bsendBeacon\b/, 'sendBeacon'],
+    [/\beval\s*\(/, 'eval'],
+    [/\bnew\s+Function\s*\(/, 'new Function'],
+    [/\bdocument\.write\s*\(/, 'document.write'],
+    [/\bimportScripts\s*\(/, 'importScripts'],
+    [/\bimport\s*\(\s*['"]https?:/, 'remote dynamic import'],
+    [/\bwindow\.open\s*\(/, 'window.open'],
+  ];
+  for (const file of files) {
+    const text = read(file);
+    for (const [re, label] of alwaysBanned) {
+      const allowed = label === 'window.open' && file === 'src/ui.js';
+      if (!allowed) assert.ok(!re.test(text), `${file} has ${label}`);
+    }
+    if (file !== 'src/pwa.js') {
+      assert.ok(!/navigator\.serviceWorker\.register/.test(text), `${file} registers a service worker outside pwa.js`);
+      assert.ok(!/\bpostMessage\s*\(/.test(text), `${file} posts a cross-window message outside pwa.js`);
+    }
+  }
+});
+
+test('service worker and local server add security headers and block hidden files', () => {
+  const headers = [
+    'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy', 'X-Frame-Options',
+    'Cross-Origin-Opener-Policy', 'Cross-Origin-Resource-Policy', 'Content-Security-Policy',
+  ];
+  const sw = read('sw.js');
+  for (const header of headers) assert.ok(sw.includes(`'${header}'`), `sw.js should set ${header}`);
+  assert.match(sw, /frame-ancestors 'none'/);
+  assert.match(sw, /hardenResponse\(response/);
+  assert.ok(!/\bimportScripts\s*\(/.test(sw), 'service worker must not import other scripts');
+  assert.ok(!/import\s*\(/.test(sw), 'service worker must not use dynamic import');
+  assert.ok(!/https?:\/\//.test(sw.replace(/\/\/.*$/gm, '')), 'service worker must not reference remote URLs');
+  const server = read('server.mjs');
+  for (const header of headers) assert.ok(server.includes(header), `server.mjs should send ${header}`);
+  assert.match(server, /part\.startsWith\('\.'\)/);
+  assert.match(read('src/ui.js'), /default-src 'none'; style-src 'unsafe-inline'; img-src data:/);
+});
+
+test('security policy and GitHub guardrails exist and actions are pinned to full SHAs', () => {
+  assert.ok(exists('SECURITY.md'));
+  const policy = read('SECURITY.md');
+  assert.match(policy, /security\/advisories\/new/);
+  assert.match(policy, /pull request/i);
+  assert.match(policy, /protected/i);
+  assert.match(policy, /CODEOWNERS/);
+  assert.match(policy, /no analytics/i);
+  assert.match(read('README.md'), /SECURITY\.md/);
+  assert.match(read('.github/CODEOWNERS'), /\* @ShyberDev/);
+  const workflows = walk('.github/workflows/', '.yml');
+  assert.ok(workflows.includes('.github/workflows/ci.yml'));
+  assert.ok(workflows.includes('.github/workflows/codeql.yml'));
+  for (const file of workflows) {
+    const text = read(file);
+    for (const match of text.matchAll(/uses:\s*([^\s#]+)/g)) {
+      const ref = match[1];
+      if (ref.startsWith('./')) continue;
+      const at = ref.lastIndexOf('@');
+      assert.ok(at > 0, `${file}: action must be pinned: ${ref}`);
+      assert.match(ref.slice(at + 1), /^[0-9a-f]{40}$/, `${file}: action must use a full commit SHA: ${ref}`);
+    }
+    if (file === '.github/workflows/ci.yml') assert.match(text, /persist-credentials: false/);
+  }
 });

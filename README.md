@@ -74,6 +74,10 @@ This repository is served directly by GitHub Pages from the `main` branch root. 
 
 This is a training-only practice platform. It is not the Income Tax, GST, EPFO or ESIC portal. Statutory rates and rules are simplified for practice. Verify against the current Act, Rules and official notifications before any real filing or payment.
 
+## Security and change policy
+
+See [SECURITY.md](SECURITY.md). Report security problems through GitHub private vulnerability reporting. Only the repository owner (`@ShyberDev`) approves and merges changes. `main` is protected, so other accounts must use a pull request and pass CI. CI checks that the app makes no external requests, has no trackers, no dynamic code, no hidden code, a strict Content-Security-Policy, pinned GitHub Actions and CodeQL scanning. The app loads no third-party scripts, fonts or analytics. GitHub Pages cannot hide public files; real copy protection needs a private repository.
+
 ## License
 
 Copyright (c) 2026 ShyberDev. All rights reserved. See [LICENSE](LICENSE). The code and study content are not open source; do not copy or redistribute them without written permission.
