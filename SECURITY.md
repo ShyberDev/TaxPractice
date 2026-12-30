@@ -36,6 +36,10 @@ Only the latest commit on `main` is supported. The live site is
    forks, or pasted snippets must not be applied without a full review.
 5. GitHub Actions are pinned to full commit SHAs in `.github/workflows/`. A
    workflow change needs extra review because it runs with repository access.
+6. GitHub Pages deploys only the website files (`index.html`, `styles.css`,
+   `sw.js`, the manifest, `robots.txt`, `sitemap.xml`, `icons/` and `src/`)
+   through `.github/workflows/pages.yml`. Tests, tools and repository metadata
+   are not published on the live site.
 
 ## What CI and the tests block
 

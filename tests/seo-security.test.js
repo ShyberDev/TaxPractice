@@ -187,3 +187,19 @@ test('security policy and GitHub guardrails exist and actions are pinned to full
     if (file === '.github/workflows/ci.yml') assert.match(text, /persist-credentials: false/);
   }
 });
+
+test('GitHub Pages publishes only website files', () => {
+  const pages = read('.github/workflows/pages.yml');
+  assert.match(pages, /persist-credentials: false/);
+  assert.match(pages, /upload-pages-artifact@[0-9a-f]{40}/);
+  assert.match(pages, /deploy-pages@[0-9a-f]{40}/);
+  const cp = /cp -R ([^\n]+) _site\//.exec(pages);
+  assert.ok(cp, 'Pages workflow should copy site files into _site');
+  const entries = cp[1].trim().split(/\s+/);
+  for (const name of ['index.html', 'styles.css', 'sw.js', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml', 'icons', 'src']) {
+    assert.ok(entries.includes(name), `Pages workflow must publish ${name}`);
+  }
+  for (const name of ['tests', 'tools', 'docs', '.github', 'node_modules', 'package.json', 'package-lock.json', 'server.mjs']) {
+    assert.ok(!entries.includes(name), `Pages workflow must not publish ${name}`);
+  }
+});
