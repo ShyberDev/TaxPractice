@@ -20,3 +20,7 @@ test-results/
 !icons/icon-512.png
 
 .cache/
+
+# Curated site images used on the login page.
+!assets/images/study-desk.jpg
+!assets/images/glass-columns.jpg
