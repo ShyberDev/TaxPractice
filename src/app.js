@@ -264,12 +264,12 @@ function loginPage() {
             </div>
             <div class="field">
               <label class="req" for="regPw">Password</label>
-              <input id="regPw" name="password" type="password" minlength="4" autocomplete="new-password" required>
-              <span class="hint">At least 4 characters. This is a local practice login, not real security.</span>
+              <input id="regPw" name="password" type="password" minlength="8" autocomplete="new-password" required>
+              <span class="hint">At least 8 characters. This is a local practice login saved in this browser.</span>
             </div>
             <div class="field">
               <label class="req" for="regPw2">Confirm password</label>
-              <input id="regPw2" name="confirm" type="password" minlength="4" autocomplete="new-password" required>
+              <input id="regPw2" name="confirm" type="password" minlength="8" autocomplete="new-password" required>
             </div>
             <button class="btn" type="submit" style="width:100%;margin-top:12px">Create account &amp; sign in</button>
             <p class="muted small" style="margin:12px 0 0;text-align:center">Already registered on this browser? <button type="button" class="link-btn" id="showSignin">Sign in</button></p>
@@ -303,9 +303,9 @@ function loginPage() {
         render();
         toast(message);
       };
-      const doLogin = (loginId, password, message) => {
+      const doLogin = async (loginId, password, message) => {
         try {
-          const who = loginUser(loginId, password);
+          const who = await loginUser(loginId, password);
           afterAuth(message || `Welcome back, ${who.name}`);
         } catch (err) { toast(err.message || 'Could not sign in'); }
       };
@@ -314,18 +314,18 @@ function loginPage() {
         e.preventDefault();
         const d = formObject(signin);
         if (!String(d.loginId || '').trim()) { toast('Enter your student login ID'); return; }
-        if (String(d.password || '').length < 4) { toast('Password must be at least 4 characters'); return; }
+        if (!String(d.password || '')) { toast('Enter your password'); return; }
         doLogin(d.loginId, d.password);
       });
       $('#demoBtn', root).addEventListener('click', () => doLogin(DEMO_USER, DEMO_PASSWORD, 'Signed in to the Demo Studio'));
       $('#forgotBtn', root).addEventListener('click', () => toast('Demo password is demo123. Accounts are stored only on this browser — create a new student account if you forget yours.'));
 
-      reg.addEventListener('submit', (e) => {
+      reg.addEventListener('submit', async (e) => {
         e.preventDefault();
         const d = formObject(reg);
         if (d.password !== d.confirm) { toast('Passwords do not match'); return; }
         try {
-          const who = registerUser({ userId: d.userId, name: d.name, password: d.password });
+          const who = await registerUser({ userId: d.userId, name: d.name, password: d.password });
           afterAuth(`Welcome, ${who.name} — choose a starter scenario or skip to your own books`, '#welcome');
         } catch (err) { toast(err.message || 'Could not create the account'); }
       });
@@ -595,7 +595,7 @@ function runPageCleanup() {
   }
 }
 
-const lazyPageCache = {};
+const lazyPageCache = new Map();
 let renderSeq = 0;
 
 function errorPage(err) {
@@ -607,14 +607,17 @@ function errorPage(err) {
 }
 
 function lazyLoaderFor(route) {
-  if (LAZY_ROUTES[route]) return LAZY_ROUTES[route];
-  if (ACCOUNTING_ROUTES.has(route)) return () => import('./accounting.js').then((m) => m.accountingRoutes[route]);
+  if (Object.hasOwn(LAZY_ROUTES, route) && typeof LAZY_ROUTES[route] === 'function') return LAZY_ROUTES[route];
+  if (ACCOUNTING_ROUTES.has(route)) {
+    const name = route;
+    return () => import('./accounting.js').then((m) => (Object.hasOwn(m.accountingRoutes, name) ? m.accountingRoutes[name] : null));
+  }
   return null;
 }
 
 async function loadLazyPage(route, loader) {
-  if (!lazyPageCache[route]) lazyPageCache[route] = loader();
-  return lazyPageCache[route];
+  if (!lazyPageCache.has(route)) lazyPageCache.set(route, loader());
+  return lazyPageCache.get(route);
 }
 
 async function render() {
@@ -649,11 +652,11 @@ async function render() {
     route = 'dashboard';
     params = new URLSearchParams();
   }
-  let pageFn = routes[route];
+  let pageFn = Object.hasOwn(routes, route) ? routes[route] : null;
   const lazyLoader = !pageFn ? lazyLoaderFor(route) : null;
   if (!pageFn && lazyLoader) {
     try {
-      if (!lazyPageCache[route]) app.innerHTML = '<div class="card" style="margin:24px"><p class="muted" style="margin:0">Loading…</p></div>';
+      if (!lazyPageCache.has(route)) app.innerHTML = '<div class="card" style="margin:24px"><p class="muted" style="margin:0">Loading…</p></div>';
       pageFn = await loadLazyPage(route, lazyLoader);
       if (seq !== renderSeq) return;
     } catch (err) {
@@ -662,7 +665,7 @@ async function render() {
       pageFn = () => errorPage(err);
     }
   }
-  if (!pageFn) pageFn = dashboardPage;
+  if (typeof pageFn !== 'function') pageFn = dashboardPage;
   let page;
   try {
     page = await pageFn(params);

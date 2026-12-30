@@ -298,7 +298,7 @@ function mountGstr1(root, app, fp) {
         const same = d.pos === app.state;
         const split = gstSplit(taxable, d.rate, same);
         draft.invoices.push({
-          id: `man_${Date.now().toString(36)}${Math.floor(Math.random() * 900 + 100)}`, source: 'Manual',
+          id: `man_${Date.now().toString(36)}${digits(3)}`, source: 'Manual',
           invoiceNo: d.invoiceNo.trim(), date: d.date, buyerName: d.buyerName.trim(), buyerGstin: gstin,
           pos: d.pos, type, supplyType: d.supplyType, hsn: d.hsn || '', rate: Number(d.rate),
           taxable: split.taxable, cgst: split.cgst, sgst: split.sgst, igst: split.igst,

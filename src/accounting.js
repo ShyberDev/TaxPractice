@@ -25,6 +25,12 @@ const defaultInvoiceTerms = () => [
   `4. Subject to ${state.company.state || 'the place of business'} jurisdiction (practice term).`,
 ].join('\n');
 const brText = (s) => esc(s || '').replace(/\n/g, '<br>');
+// Turn an escaped HTML cell into plain text for CSV export. A DOMParser
+// document is inert, so it does not run scripts or load remote content.
+function cellText(html) {
+  const doc = new DOMParser().parseFromString(`<body>${String(html ?? '')}</body>`, 'text/html');
+  return (doc.body.textContent || '').replace(/"/g, '""');
+}
 
 export function contactOptions(type, selected = '') {
   return [`<option value="">— select —</option>`,
@@ -1090,7 +1096,7 @@ export function builderPage(params) {
     mount(root) {
       $('#rep-src', root).addEventListener('change', (e) => { location.hash = `#builder?src=${e.target.value}`; });
       $('[data-export-csv]', root).addEventListener('click', () => {
-        const csv = [cur.cols, ...rows.map((r) => r.map((c) => String(c).replace(/<[^>]+>/g, '').replace(/"/g, '""')))].map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
+        const csv = [cur.cols, ...rows.map((r) => r.map(cellText))].map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv' }); const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = `report-${src}.csv`; a.click(); URL.revokeObjectURL(a.href);
       });

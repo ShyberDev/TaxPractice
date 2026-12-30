@@ -162,6 +162,23 @@ test('service worker and local server add security headers and block hidden file
   assert.match(read('src/ui.js'), /default-src 'none'; style-src 'unsafe-inline'; img-src data:/);
 });
 
+test('local login uses salted PBKDF2 hashing, crypto random IDs and safe route lookups', () => {
+  const store = read('src/store.js');
+  assert.match(store, /PBKDF2/);
+  assert.match(store, /SHA-256/);
+  assert.match(store, /PASSWORD_MIN_LENGTH = 8/);
+  assert.match(store, /getRandomValues/);
+  assert.ok(!/Math\.random/.test(store), 'store must not use Math.random');
+  for (const file of walk('src/', '.js')) {
+    assert.ok(!/Math\.random/.test(read(file)), `${file} must not use Math.random`);
+  }
+  const app = read('src/app.js');
+  assert.match(app, /new Map\(\)/);
+  assert.match(app, /Object\.hasOwn\(LAZY_ROUTES, route\)/);
+  assert.match(read('sw.js'), /event\.origin !== self\.location\.origin/);
+  assert.match(read('server.mjs'), /open\(target, 'r'\)/);
+});
+
 test('security policy and GitHub guardrails exist and actions are pinned to full SHAs', () => {
   assert.ok(exists('SECURITY.md'));
   const policy = read('SECURITY.md');

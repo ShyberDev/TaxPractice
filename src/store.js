@@ -168,10 +168,67 @@ function mergeDefaults(base, saved) {
 // ---------------------------------------------------------------------------
 // Local student accounts (stored in this browser only)
 // ---------------------------------------------------------------------------
-// A small non-cryptographic hash. It only stops a classmate from reading the
-// password in plain text in devtools; it is NOT real security.
-export function hashPass(text) {
-  const s = `taxpractice:${String(text ?? '')}`;
+// Passwords are stored as salted PBKDF2-SHA-256 hashes using the browser
+// WebCrypto API. Accounts exist only in this browser's local storage: anyone
+// with full access to this browser profile can change local data, so this
+// protects the stored password value, not the account from the device owner.
+export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_ITERATIONS = 210000;
+const PASSWORD_SALT_BYTES = 16;
+const PASSWORD_HASH_BYTES = 32;
+const LEGACY_PREFIX = 'taxpractice:';
+
+function bytesToBase64(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function base64ToBytes(text) {
+  try {
+    const binary = atob(String(text || ''));
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function subtleCrypto() {
+  const c = globalThis.crypto;
+  if (!c || !c.subtle || typeof c.getRandomValues !== 'function') {
+    throw new Error('Secure password hashing needs a secure connection (HTTPS or localhost)');
+  }
+  return c;
+}
+
+async function derivePassword(password, salt, iterations) {
+  const subtle = subtleCrypto().subtle;
+  const base = await subtle.importKey('raw', new TextEncoder().encode(String(password ?? '')), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    base,
+    PASSWORD_HASH_BYTES * 8,
+  );
+  return new Uint8Array(bits);
+}
+
+export async function hashPass(text) {
+  const salt = subtleCrypto().getRandomValues(new Uint8Array(PASSWORD_SALT_BYTES));
+  const hash = await derivePassword(text, salt, PASSWORD_ITERATIONS);
+  return {
+    algo: 'PBKDF2-SHA-256',
+    iterations: PASSWORD_ITERATIONS,
+    salt: bytesToBase64(salt),
+    hash: bytesToBase64(hash),
+  };
+}
+
+// Old accounts used a small non-cryptographic hash. Keep it only to verify
+// and upgrade a legacy password once on the next successful sign-in.
+function legacyHashPass(text) {
+  const s = `${LEGACY_PREFIX}${String(text ?? '')}`;
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < s.length; i += 1) {
@@ -184,9 +241,37 @@ export function hashPass(text) {
   return `${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
 }
 
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function verifyPassword(user, password) {
+  const stored = user.passwordHash;
+  if (stored && typeof stored === 'object' && stored.algo === 'PBKDF2-SHA-256') {
+    const iterations = Number(stored.iterations);
+    const salt = base64ToBytes(stored.salt);
+    const expected = base64ToBytes(stored.hash);
+    if (!Number.isInteger(iterations) || iterations < 10000 || iterations > 2000000) return { ok: false };
+    if (!salt || salt.length !== PASSWORD_SALT_BYTES || !expected || expected.length !== PASSWORD_HASH_BYTES) return { ok: false };
+    const actual = await derivePassword(password, salt, iterations);
+    return { ok: safeEqual(bytesToBase64(actual), stored.hash) };
+  }
+  // Legacy hash string, or the built-in demo account before its first login.
+  const legacy = typeof stored === 'string' && stored
+    ? stored
+    : (user.builtin ? legacyHashPass(DEMO_PASSWORD) : '');
+  if (legacy && safeEqual(legacyHashPass(password), legacy)) {
+    return { ok: true, upgrade: await hashPass(password) };
+  }
+  return { ok: false };
+}
+
 function builtinDemo() {
   return {
-    userId: DEMO_USER, name: DEMO_NAME, passwordHash: hashPass(DEMO_PASSWORD),
+    userId: DEMO_USER, name: DEMO_NAME,
     createdAt: '2026-12-24', builtin: true,
   };
 }
@@ -310,13 +395,18 @@ export function save() {
   writeActive(keep);
 }
 
-export function loginUser(rawId, password) {
+export async function loginUser(rawId, password) {
   const accounts = readAccounts();
   const id = normalizeUserId(rawId);
   const user = accounts.users[id];
   if (!id) throw new Error('Enter your student login ID');
   if (!user) throw new Error('No student account with that ID on this browser — create one or use the demo login');
-  if (hashPass(password) !== user.passwordHash) throw new Error('Incorrect password — try again');
+  const result = await verifyPassword(user, password);
+  if (!result.ok) throw new Error('Incorrect password — try again');
+  if (result.upgrade) {
+    accounts.users[id].passwordHash = result.upgrade;
+    writeAccounts(accounts);
+  }
   save(); // keep the previous student's work before switching
   const stored = readStateFor(id);
   const next = stored ? mergeDefaults(defaultState(id, user.name), stored) : freshStateFor(id, user.name);
@@ -330,16 +420,16 @@ export function loginUser(rawId, password) {
   return { userId: id, name: user.name };
 }
 
-export function registerUser({ userId, name, password }) {
+export async function registerUser({ userId, name, password }) {
   const accounts = readAccounts();
   const id = normalizeUserId(userId);
   const cleanName = String(name || '').trim();
   if (!/^[A-Z0-9._-]{3,20}$/.test(id)) throw new Error('Student ID must be 3–20 letters, numbers, dot, dash or underscore');
   if (id === DEMO_USER) throw new Error('That ID is reserved — choose another (or just use the demo login)');
   if (cleanName.length < 2) throw new Error('Enter the student’s full name');
-  if (String(password || '').length < 4) throw new Error('Password must be at least 4 characters');
+  if (String(password || '').length < PASSWORD_MIN_LENGTH) throw new Error(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`);
   if (accounts.users[id]) throw new Error('That student ID is already registered on this browser — sign in instead');
-  accounts.users[id] = { userId: id, name: cleanName, passwordHash: hashPass(password), createdAt: new Date().toISOString().slice(0, 10) };
+  accounts.users[id] = { userId: id, name: cleanName, passwordHash: await hashPass(password), createdAt: new Date().toISOString().slice(0, 10) };
   save();
   const next = freshStateFor(id, cleanName);
   applyState(next);

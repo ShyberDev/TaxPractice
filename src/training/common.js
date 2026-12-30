@@ -134,10 +134,26 @@ export function isUnionTerritory(name) {
   return UNION_TERRITORIES.includes(name);
 }
 
+// Random numbers for dummy IDs use the browser crypto source.
+export function randomInt(max) {
+  const c = globalThis.crypto;
+  if (!c || typeof c.getRandomValues !== 'function') {
+    throw new Error('Secure random is not available in this browser');
+  }
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  let value = 0;
+  do {
+    c.getRandomValues(buf);
+    value = buf[0];
+  } while (value >= limit);
+  return value % max;
+}
+
 export function dummyPAN(existing = []) {
   const used = new Set(existing.map((x) => String(typeof x === 'string' ? x : x.pan || '').toUpperCase()));
   for (let i = 0; i < 200; i += 1) {
-    const pan = `AAAPA${Math.floor(1000 + Math.random() * 9000)}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
+    const pan = `AAAPA${1000 + randomInt(9000)}${String.fromCharCode(65 + randomInt(26))}`;
     if (!used.has(pan)) return pan;
   }
   return `AAAPA${String(Date.now()).slice(-4)}Z`;
@@ -146,7 +162,7 @@ export function dummyPAN(existing = []) {
 export function dummyTAN(existing = []) {
   const used = new Set(existing.map((x) => String(x.tan || '').toUpperCase()));
   for (let i = 0; i < 200; i += 1) {
-    const tan = `HYDR${Math.floor(10000 + Math.random() * 89999)}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
+    const tan = `HYDR${10000 + randomInt(90000)}${String.fromCharCode(65 + randomInt(26))}`;
     if (!used.has(tan)) return tan;
   }
   return `HYDR${String(Date.now()).slice(-5)}X`;
@@ -166,7 +182,7 @@ export function dummyGSTIN(stateCode, pan, existing = []) {
 
 export function digits(n) {
   let s = '';
-  for (let i = 0; i < n; i += 1) s += Math.floor(Math.random() * 10);
+  for (let i = 0; i < n; i += 1) s += randomInt(10);
   return s;
 }
 

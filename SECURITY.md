@@ -72,6 +72,14 @@ Browser E2E tests run every flow on the real app and check accessibility.
   cross-origin isolation headers.
 - **No tracking**: no analytics, cookies, ads, third-party fonts, CDNs, or
   fingerprinting. Student data is stored only in local browser storage.
+- **Local student login**: there is no server login, admin route, API or
+  database. Student accounts and practice data live only in this browser.
+  Passwords are salted PBKDF2-SHA-256 hashes (WebCrypto, 210,000 iterations),
+  old weak hashes are upgraded on the next successful sign-in, and new
+  passwords need at least 8 characters. This protects the stored password
+  value; anyone with access to this browser profile can still read or change
+  local data. The teacher unlock code controls practice stage locks only and is
+  visible in the public client code, so it is not real access control.
 - **Safe print view**: the print window is detached from the app and gets its
   own no-script Content-Security-Policy.
 - **Code scanning**: GitHub CodeQL runs on pushes, pull requests and weekly.

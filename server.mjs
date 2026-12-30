@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +29,25 @@ const SECURITY_HEADERS = {
   'Content-Security-Policy': "frame-ancestors 'none'",
 };
 
+async function readTarget(target) {
+  let handle = await open(target, 'r');
+  try {
+    let info = await handle.stat();
+    let finalPath = target;
+    if (info.isDirectory()) {
+      await handle.close();
+      handle = null;
+      finalPath = join(target, 'index.html');
+      handle = await open(finalPath, 'r');
+      info = await handle.stat();
+    }
+    const data = await handle.readFile();
+    return { data, filePath: finalPath };
+  } finally {
+    if (handle) await handle.close().catch(() => {});
+  }
+}
+
 createServer(async (req, res) => {
   try {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -36,13 +55,14 @@ createServer(async (req, res) => {
     if (urlPath.split('/').includes('..') || urlPath.split('/').some((part) => part.startsWith('.'))) {
       res.writeHead(403, SECURITY_HEADERS); res.end('Forbidden'); return;
     }
-    let filePath = normalize(join(root, urlPath === '/' ? 'index.html' : urlPath));
-    if (!filePath.startsWith(root.endsWith(sep) ? root : root + sep)) {
+    const target = normalize(join(root, urlPath === '/' ? 'index.html' : urlPath));
+    const base = root.endsWith(sep) ? root : root + sep;
+    if (!target.startsWith(base)) {
       res.writeHead(403, SECURITY_HEADERS); res.end('Forbidden'); return;
     }
-    const info = await stat(filePath).catch(() => null);
-    if (info?.isDirectory()) filePath = join(filePath, 'index.html');
-    const data = await readFile(filePath);
+    // Read from one opened file handle so the file cannot change between the
+    // type check and the read.
+    const { data, filePath } = await readTarget(target);
     res.writeHead(200, {
       'Content-Type': types[extname(filePath)] || 'application/octet-stream',
       'Cache-Control': 'no-store',

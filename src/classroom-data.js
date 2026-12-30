@@ -28,7 +28,9 @@ const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
 
 function fallbackId(prefix) {
-  return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const buf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buf);
+  return `${prefix}-${Date.now().toString(36)}${buf[0].toString(36).slice(0, 4)}`;
 }
 
 export function quizAnsweredCount(category, state) {

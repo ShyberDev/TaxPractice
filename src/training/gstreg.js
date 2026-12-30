@@ -104,7 +104,7 @@ function mountPartA(root) {
     if (!PAN_RE.test(pan)) { toast('PAN must be 10 characters like AAAPA1234A'); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { toast('Enter a valid email ID'); return; }
     if (!/^\d{10}$/.test(d.mobile)) { toast('Mobile number must be 10 digits'); return; }
-    const id = `gst_${Date.now().toString(36)}${Math.floor(Math.random() * 900 + 100)}`;
+    const id = `gst_${Date.now().toString(36)}${digits(3)}`;
     const trn = `${stateCodeOf(d.state)}${digits(10)}TRN`;
     const app = {
       id, applicantType: d.applicantType, state: d.state, stateCode: stateCodeOf(d.state), district: d.district,

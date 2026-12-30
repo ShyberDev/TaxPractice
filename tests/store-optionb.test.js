@@ -46,8 +46,8 @@ test('defaultState carries clean setup, neutral demo contact and fresh per-stude
   assert.notEqual(a.training.gstReturns, b.training.gstReturns);
 });
 
-test('registering a student starts undecided with a fresh profile saved under their own key', () => {
-  store.registerUser({ userId: 'new1', name: 'New Student', password: 'pass1234' });
+test('registering a student starts undecided with a fresh profile saved under their own key', async () => {
+  await store.registerUser({ userId: 'new1', name: 'New Student', password: 'pass1234' });
   assert.equal(store.state.session.loggedIn, true);
   assert.equal(store.state.session.userId, 'NEW1');
   assert.deepEqual(store.state.setup, EMPTY_SETUP);
@@ -210,8 +210,8 @@ test('resetBusinessData clears profile, books, training and drafts, keeps study 
   assert.deepEqual(computeProgress(store.state).overall, { done: 3, total: 29, pct: 10 });
 });
 
-test('resetBusinessData on the demo account restores the demo starting profile', () => {
-  store.loginUser(store.DEMO_USER, store.DEMO_PASSWORD);
+test('resetBusinessData on the demo account restores the demo starting profile', async () => {
+  await store.loginUser(store.DEMO_USER, store.DEMO_PASSWORD);
   assert.equal(store.state.session.userId, 'SHYAMSAI');
   store.startScenario('income-tax-starter');
   store.resetBusinessData();
@@ -220,7 +220,7 @@ test('resetBusinessData on the demo account restores the demo starting profile',
   assert.equal(store.state.company.phone, '9000000000');
   assert.equal(store.state.setup.choice, 'skip');
   assert.equal(hasStoredData(store.state), false);
-  store.loginUser('NEW1', 'pass1234');
+  await store.loginUser('NEW1', 'pass1234');
   assert.equal(store.state.company.name, 'NEW PRACTICE CO');
 });
 
@@ -331,7 +331,7 @@ test('importBackup normalises old, missing and corrupt setup records', () => {
 });
 
 test('stored legacy state without setup loads undecided and keeps its records', async () => {
-  store.registerUser({ userId: 'legacy1', name: 'Legacy Learner', password: 'pass1234' });
+  await store.registerUser({ userId: 'legacy1', name: 'Legacy Learner', password: 'pass1234' });
   const legacy = JSON.parse(localStorage.getItem(`${KEY}.LEGACY1`));
   delete legacy.setup;
   legacy.contacts = [{ id: 'legacy_c', type: 'Customer', name: 'Legacy Customer' }];
@@ -345,4 +345,46 @@ test('stored legacy state without setup loads undecided and keeps its records', 
   assert.equal(freshStore.state.contacts[0].name, 'Legacy Customer');
   assert.equal(freshStore.state.company.name, 'LEGACY PRACTICE CO');
   assert.equal(hasStoredData(freshStore.state), true);
+});
+
+function legacyPass(text) {
+  const s = `taxpractice:${String(text ?? '')}`;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
+}
+
+test('passwords are stored as salted PBKDF2 hashes and weak legacy hashes upgrade', async () => {
+  await assert.rejects(
+    () => store.registerUser({ userId: 'short1', name: 'Short Pass', password: '1234567' }),
+    /at least 8/,
+  );
+  await store.registerUser({ userId: 'hash1', name: 'Hash One', password: 'strongpass1' });
+  await store.registerUser({ userId: 'hash2', name: 'Hash Two', password: 'strongpass1' });
+  const accounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY));
+  const h1 = accounts.users.HASH1.passwordHash;
+  const h2 = accounts.users.HASH2.passwordHash;
+  assert.equal(h1.algo, 'PBKDF2-SHA-256');
+  assert.equal(h1.iterations, 210000);
+  assert.notEqual(h1.salt, h2.salt);
+  assert.notEqual(h1.hash, h2.hash);
+  assert.ok(!JSON.stringify(accounts).includes('strongpass1'));
+  await assert.rejects(() => store.loginUser('HASH1', 'wrongpass1'), /Incorrect password/);
+  await store.loginUser('HASH1', 'strongpass1');
+  assert.equal(store.state.session.userId, 'HASH1');
+
+  // Simulate an account made by an old build with the small non-crypto hash.
+  accounts.users.OLD1 = { userId: 'OLD1', name: 'Old Student', passwordHash: legacyPass('oldpass1'), createdAt: '2026-12-01' };
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  await store.loginUser('old1', 'oldpass1');
+  assert.equal(store.state.session.userId, 'OLD1');
+  const upgraded = JSON.parse(localStorage.getItem(ACCOUNTS_KEY)).users.OLD1.passwordHash;
+  assert.equal(upgraded.algo, 'PBKDF2-SHA-256');
 });

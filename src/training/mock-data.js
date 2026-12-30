@@ -128,7 +128,7 @@ export function buildMockAttempt({
   if (!section) throw new Error('Unknown mock exam section');
   const pool = (Array.isArray(questions) ? questions : []).filter((q) => q && section.categories.includes(q.cat));
   if (pool.length < section.count) throw new Error('Not enough questions in the bank for this mock section');
-  const useSeed = String(seed || `${nowMs}-${Math.random()}`);
+  const useSeed = String(seed || `${nowMs}-${globalThis.crypto.getRandomValues(new Uint32Array(1))[0]}`);
   const picked = seededShuffle(pool, useSeed).slice(0, section.count).map((q) => q.id);
   const durationSec = section.durationMin * 60;
   return {
