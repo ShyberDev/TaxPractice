@@ -656,7 +656,7 @@ async function render() {
   const lazyLoader = !pageFn ? lazyLoaderFor(route) : null;
   if (!pageFn && lazyLoader) {
     try {
-      if (!lazyPageCache.has(route)) app.innerHTML = '<div class="card" style="margin:24px"><p class="muted" style="margin:0">Loading…</p></div>';
+      if (!lazyPageCache.has(route)) app.innerHTML = '<div class="card loading-card" style="margin:24px"><div class="newton-loader" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><p class="muted" style="margin:0">Loading…</p></div>';
       pageFn = await loadLazyPage(route, lazyLoader);
       if (seq !== renderSeq) return;
     } catch (err) {

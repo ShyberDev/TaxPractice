@@ -15,11 +15,11 @@ const TRAINING_ARRAYS = [
 ];
 
 export const SCENARIO_THEMES = {
-  aurora: { name: 'Aurora', note: 'Cool teal workspace' },
-  emerald: { name: 'Emerald Bazaar', note: 'Green and warm amber workspace' },
-  indigo: { name: 'Indigo Ledger', note: 'Deep indigo workspace' },
-  azure: { name: 'Azure Tax', note: 'Blue and cyan workspace' },
-  plum: { name: 'Plum Global', note: 'Plum and gold workspace' },
+  aurora: { name: 'Aurora', note: 'Crimson and cobalt workspace' },
+  emerald: { name: 'Emerald Bazaar', note: 'Burgundy and ivory workspace' },
+  indigo: { name: 'Indigo Ledger', note: 'Cobalt glass workspace' },
+  azure: { name: 'Azure Tax', note: 'Electric blue workspace' },
+  plum: { name: 'Plum Global', note: 'Wine and cobalt workspace' },
 };
 
 export function scenarioThemeOf(setup) {

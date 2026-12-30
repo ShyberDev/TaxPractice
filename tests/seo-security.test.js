@@ -213,7 +213,7 @@ test('GitHub Pages publishes only website files', () => {
   const cp = /cp -R ([^\n]+) _site\//.exec(pages);
   assert.ok(cp, 'Pages workflow should copy site files into _site');
   const entries = cp[1].trim().split(/\s+/);
-  for (const name of ['index.html', 'styles.css', 'sw.js', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml', 'icons', 'src']) {
+  for (const name of ['index.html', 'styles.css', 'sw.js', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml', 'icons', 'src', 'assets']) {
     assert.ok(entries.includes(name), `Pages workflow must publish ${name}`);
   }
   for (const name of ['tests', 'tools', 'docs', '.github', 'node_modules', 'package.json', 'package-lock.json', 'server.mjs']) {
