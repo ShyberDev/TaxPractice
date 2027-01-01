@@ -37,6 +37,8 @@ const ACCOUNTING_ROUTES = new Set([
 // Large pages load on demand so the first screen stays light. Each loader
 // returns the page function; the result is cached after the first open.
 const LAZY_ROUTES = {
+  'course-path': () => import('./training/course-path.js').then((m) => m.coursePathPage),
+  'knowledge-graph': () => import('./training/knowledge-graph.js').then((m) => m.knowledgeGraphPage),
   training: () => import('./training.js').then((m) => m.trainingRoutes.training),
   'it-portal': () => import('./training/itax.js').then((m) => m.itaxPage),
   'itr-utility': () => import('./training/itr-utility.js').then((m) => m.itrUtilityPage),
@@ -55,6 +57,8 @@ const NAV = [
     collapsible: false,
     items: [
       { route: 'learning', label: 'Overview', ico: 'OV' },
+      { route: 'course-path', label: 'Course Path', ico: 'CP' },
+      { route: 'knowledge-graph', label: 'Knowledge Graph', ico: 'KG' },
       { route: 'training', label: 'Learning Hub', ico: 'LH', params: { tab: 'learn' } },
       { route: 'training', label: 'Practice Labs', ico: 'LX', params: { tab: 'labs' } },
       { route: 'path', label: 'Learning Path', ico: 'LP' },

@@ -241,6 +241,8 @@ export const PORTALS = {
   learn: { emblem: 'L', line1: 'Learning Hub', line2: 'Tax and compliance study library', note: 'STUDY MATERIAL — verify rates before real use' },
   quiz: { emblem: 'Q', line1: 'Question Bank & FAQ', line2: 'Practice quiz with explanations', note: 'PRACTICE — answers are explained' },
   path: { emblem: 'LP', line1: 'Learning Path', line2: 'Practice journey · steps tick off from saved records', note: 'TRAINING ONLY — dummy numbers, nothing is filed' },
+  coursePath: { emblem: 'CP', line1: 'Course Path', line2: 'Ordered lessons · guide → practical → questions', note: 'TRAINING ONLY — dummy numbers, nothing is filed' },
+  graph: { emblem: 'KG', line1: 'Knowledge Graph', line2: 'Connected learning map · local canvas', note: 'TRAINING ONLY — progress comes from saved records' },
 };
 
 export function portalOfTab(tab) {
@@ -248,6 +250,8 @@ export function portalOfTab(tab) {
   if (tab === 'itax' || tab === 'fastds' || tab === '26as') return { portal: PORTALS.it, theme: 'theme-it' };
   if (tab === 'tds') return { portal: PORTALS.tds, theme: 'theme-tds' };
   if (tab === 'pfesi') return { portal: PORTALS.payroll, theme: 'theme-payroll' };
+  if (tab === 'course-path') return { portal: PORTALS.coursePath, theme: 'theme-learn' };
+  if (tab === 'knowledge-graph') return { portal: PORTALS.graph, theme: 'theme-learn' };
   if (tab === 'learn' || tab === 'labs') return { portal: PORTALS.learn, theme: 'theme-learn' };
   if (tab === 'quiz') return { portal: PORTALS.quiz, theme: 'theme-quiz' };
   if (tab === 'path') return { portal: PORTALS.path, theme: 'theme-learn' };

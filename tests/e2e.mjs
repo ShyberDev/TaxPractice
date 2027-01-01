@@ -99,7 +99,7 @@ const ROUTES = new Set([
   'journal', 'ledger', 'group', 'builder', 'bankstmt', 'catalog', 'salesReport', 'aging', 'procurement',
   'contacts', 'objects', 'tds', 'it-portal', 'gst-portal', 'training', 'itr-utility', 'welcome', 'path',
   'practice-data', 'sample-documents', 'right-to-know', 'support', 'login', 'challans', 'notes', 'learning', 'mock-exam',
-  'classroom',
+  'classroom', 'course-path', 'knowledge-graph',
 ]);
 
 async function go(hash) {
@@ -171,7 +171,7 @@ const smoke = [
   '#it-portal', '#it-portal?view=list', '#it-portal?view=pay', '#itr-utility', '#gst-portal', '#learning',
   '#training', '#training?tab=itax', '#training?tab=gstreg', '#training?tab=gstreg&step=a',
   '#training?tab=gstret', '#training?tab=gst2', '#training?tab=tds', '#training?tab=26as',
-  '#training?tab=fastds', '#training?tab=pfesi', '#path', '#training?tab=learn',
+  '#training?tab=fastds', '#training?tab=pfesi', '#path', '#course-path', '#knowledge-graph', '#training?tab=learn',
   '#training?tab=learn&view=glossary', '#training?tab=learn&topic=itr-1', '#training?tab=quiz',
   '#training?tab=quiz&paper=salaried-20', '#training?tab=quiz&view=mistakes', '#training?tab=quiz&view=faq', '#training?tab=labs',
   '#practice-data', '#sample-documents', '#right-to-know', '#support', '#welcome', '#mock-exam', '#classroom',
@@ -182,10 +182,23 @@ for (const hash of smoke) {
   const t = await txt();
   check(t.length > 40, `${hash}: page rendered`);
   check(errors.length === before, `${hash}: no console/page errors (${errors.slice(before).join(' | ')})`);
-  if (/^#(learning|training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know|mock-exam)/.test(hash)) await assertBanner(hash);
+  if (/^#(learning|training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know|mock-exam|course-path|knowledge-graph)/.test(hash)) await assertBanner(hash);
   if (hash === '#learning') {
     check(/Learning command center|mastery path/i.test(t), '#learning: learning overview visible');
     check(/Daily missions/.test(t) && /Weekly missions/.test(t), '#learning: mission board visible');
+  }
+  if (hash === '#course-path') {
+    check(/Learn every subject in one clear order/.test(t), '#course-path: ordered course path visible');
+    check(/Course 1/i.test(t) && /Accounting & Business Records/.test(t), '#course-path: Accounting is the first course');
+    check((await page.locator('[data-cp-course]').count()) >= 8, '#course-path: all course subjects render');
+    check((await page.locator('[data-cp-lesson="accounting-basics"]').getAttribute('data-cp-status')) === 'available', '#course-path: first accounting lesson is available');
+    check((await page.locator('[data-cp-lesson]').count()) >= 40, '#course-path: all guides are listed in order');
+  }
+  if (hash === '#knowledge-graph') {
+    check((await page.locator('#kg-canvas').count()) === 1, '#knowledge-graph: canvas renders');
+    check(/Explore connected knowledge/.test(t), '#knowledge-graph: details panel initial state renders');
+    check((await page.locator('[data-kg-mode]').count()) === 2, '#knowledge-graph: Global and Local graph modes exist');
+    check((await page.locator('#kg-subject option').count()) >= 8, '#knowledge-graph: subject filter uses real subjects');
   }
   if (/^#(it-portal|itr-utility|gst-portal)/.test(hash)) check(/Practice Portal/.test(t), `${hash}: Practice Portal label`);
   await collectBadLinks(hash);
@@ -193,7 +206,7 @@ for (const hash of smoke) {
 
 // 3. Mobile 390 px layout checks.
 await page.setViewportSize({ width: 390, height: 844 });
-for (const hash of ['#dashboard', '#learning', '#path', '#training?tab=labs', '#training?tab=learn', '#training?tab=quiz&paper=salaried-20', '#it-portal', '#itr-utility', '#gst-portal', '#training?tab=labs&lab=itr1-cases', '#training?tab=labs&lab=tds-calculator', '#sample-documents', '#right-to-know', '#support', '#mock-exam', '#classroom']) {
+for (const hash of ['#dashboard', '#learning', '#path', '#course-path', '#knowledge-graph', '#training?tab=labs', '#training?tab=learn', '#training?tab=quiz&paper=salaried-20', '#it-portal', '#itr-utility', '#gst-portal', '#training?tab=labs&lab=itr1-cases', '#training?tab=labs&lab=tds-calculator', '#sample-documents', '#right-to-know', '#support', '#mock-exam', '#classroom']) {
   await go(hash);
   await noOverflow(`mobile ${hash}`);
   if (/^#(training|it-portal|itr-utility|gst-portal|sample-documents|right-to-know|mock-exam|classroom)/.test(hash)) await assertBanner(`mobile ${hash}`);
@@ -204,7 +217,7 @@ await sleep(150);
 // 3b. Accessibility audit with axe-core (WCAG 2 A/AA) on key desktop and mobile screens.
 await go('#classroom');
 await auditA11y('a11y classroom empty');
-for (const hash of ['#dashboard', '#learning', '#path', '#training?tab=quiz', '#training?tab=labs', '#mock-exam', '#practice-data', '#sample-documents', '#right-to-know', '#support', '#it-portal', '#itr-utility', '#gst-portal']) {
+for (const hash of ['#dashboard', '#learning', '#path', '#course-path', '#knowledge-graph', '#training?tab=quiz', '#training?tab=labs', '#mock-exam', '#practice-data', '#sample-documents', '#right-to-know', '#support', '#it-portal', '#itr-utility', '#gst-portal']) {
   await go(hash);
   await auditA11y(`a11y desktop ${hash}`);
 }
@@ -1477,8 +1490,8 @@ await go('#training?tab=learn');
 await sleep(280);
 check((await page.locator('[data-topic-card="gst-registration"]').getAttribute('data-locked')) === 'false', 'lock: first GST guide starts open');
 check((await page.locator('[data-topic-card="gst-returns"]').getAttribute('data-locked')) === 'true', 'lock: second GST guide starts locked');
-check((await page.locator('[data-topic-card="itr-1"]').getAttribute('data-locked')) === 'false', 'lock: first Income Tax guide starts open');
-check((await page.locator('[data-topic-card="itr-2"]').getAttribute('data-locked')) === 'true', 'lock: second Income Tax guide starts locked');
+check((await page.locator('[data-topic-card="income-tax-act-2025"]').getAttribute('data-locked')) === 'false', 'lock: first Income Tax guide (tax law basics) starts open');
+check((await page.locator('[data-topic-card="salary-hra"]').getAttribute('data-locked')) === 'true', 'lock: second Income Tax guide starts locked');
 check(/🔒/.test(await page.locator('[data-topic-card="gst-returns"]').innerText()), 'lock: locked guide card shows a lock symbol');
 await go('#training?tab=learn&topic=gst-returns');
 await sleep(240);

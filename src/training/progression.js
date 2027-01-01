@@ -9,14 +9,19 @@ import { LEARN_CATEGORIES, LEARN_TOPICS, topicById } from './learn-data.js';
 import { LABS } from './tutor/labs/catalog.js';
 import { paperById } from './quiz-data.js';
 import { MOCK_SECTIONS } from './mock-data.js';
+import { GUIDE_ORDER } from './guide-order.js';
 
 export const TEACHER_CODE = 'TP-TEACHER-2026';
 export const FULL_MOCK_PATHS_REQUIRED = 3;
 
-export const PATHS = LEARN_CATEGORIES.map((category) => ({
-  category,
-  guideIds: LEARN_TOPICS.filter((t) => t.category === category).map((t) => t.id),
-}));
+// Guide order comes from the ordered course curriculum so the Learning Hub
+// and the Course Path unlock guides in the same sequence.
+export const PATHS = LEARN_CATEGORIES.map((category) => {
+  const ordered = (GUIDE_ORDER[category] || []).filter((id) => topicById(id)?.category === category);
+  const seen = new Set(ordered);
+  const rest = LEARN_TOPICS.filter((t) => t.category === category && !seen.has(t.id)).map((t) => t.id);
+  return { category, guideIds: [...ordered, ...rest] };
+});
 
 const GUIDE_INFO = new Map();
 for (const path of PATHS) {
